@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 //  Jelly  -- The platform for real-time computing
 //
-//                                 Copyright (C) 2008-2024 by Ryuji Fuchikami
+//                                 Copyright (C) 2008-2026 by Ryuji Fuchikami
 //                                 https://github.com/ryuz/jelly.git
 // ---------------------------------------------------------------------------
 
@@ -40,6 +40,8 @@ module jelly3_jfive_execution
             parameter   int                     BUSY_RDS       = 3 + LS_UNITS * (LOAD_QUES + 1)     ,
             parameter   bit                     RAW_HAZARD     = 1'b1                               ,
             parameter   bit                     WAW_HAZARD     = 1'b1                               ,
+            parameter   bit                     ENABLE_MUL     = 0                                  ,
+            parameter   bit                     ENABLE_DIV     = 0                                  ,
             parameter                           DEVICE         = "RTL"                              ,
             parameter                           SIMULATION     = "false"                            ,
             parameter                           DEBUG          = "false"                            
@@ -102,6 +104,8 @@ module jelly3_jfive_execution
             input   var logic                   s_slt               ,
             input   var logic                   s_logical           ,
             input   var logic                   s_shifter           ,
+            input   var logic                   s_mul               ,
+            input   var logic                   s_div               ,
             input   var logic                   s_load              ,
             input   var logic                   s_store             ,
             input   var logic                   s_branch            ,
@@ -117,6 +121,11 @@ module jelly3_jfive_execution
             input   var logic                   s_shifter_left      ,
             input   var logic                   s_shifter_imm_en    ,
             input   var shamt_t                 s_shifter_imm_val   ,
+            input   var logic                   s_mul_hi            ,
+            input   var logic                   s_mul_rs1_u         ,
+            input   var logic                   s_mul_rs2_u         ,
+            input   var logic                   s_div_rem           ,
+            input   var logic                   s_div_u             ,
             input   var logic   [2:0]           s_branch_mode       ,
             input   var pc_t                    s_branch_pc         ,
             input   var size_t                  s_mem_size          ,
@@ -261,6 +270,8 @@ module jelly3_jfive_execution
     logic               st0_slt                 ;
     logic               st0_logical             ;
     logic               st0_shifter             ;
+    logic               st0_mul                 ;
+    logic               st0_div                 ;
     logic               st0_load                ;
     logic               st0_load_reg            ;
     logic               st0_store               ;
@@ -317,6 +328,8 @@ module jelly3_jfive_execution
             st0_slt                 <= 'x       ;
             st0_logical             <= 'x       ;
             st0_shifter             <= 'x       ;
+            st0_mul                 <= 'x       ;
+            st0_div                 <= 'x       ;
             st0_load_reg            <= 1'b0     ;
             st0_store_reg           <= 1'b0     ;
             st0_branch_reg          <= 1'b0     ;
@@ -364,6 +377,8 @@ module jelly3_jfive_execution
             st0_slt                 <= s_slt                ;
             st0_logical             <= s_logical            ;
             st0_shifter             <= s_shifter            ;
+            st0_mul                 <= s_mul                ;
+            st0_div                 <= s_div                ;
             st0_load_reg            <= s_load    & s_valid  ;
             st0_store_reg           <= s_store   & s_valid  ;
             st0_branch_reg          <= s_branch  & s_valid  ;
@@ -441,6 +456,32 @@ module jelly3_jfive_execution
                 .s_shamt        (s_shifter_imm_val          ),
 
                 .m_rd_val       (st1_shifter_rd_val         )
+            );
+
+    // multiplier
+    rval_t      st1_mul_rd_val;
+    jelly3_jfive_multiplier
+            #(
+                .XLEN           (XLEN                       ),
+                .rval_t         (rval_t                     ),
+                .DEVICE         (DEVICE                     ),
+                .SIMULATION     (SIMULATION                 ),
+                .DEBUG          (DEBUG                      )
+            )
+        u_jfive_multiplier
+            (
+                .reset          ,
+                .clk            ,
+                .cke0           (cke && s_ready             ),
+                .cke1           (cke && st0_ready           ),
+
+                .s_hi           (s_mul_hi                   ),
+                .s_rs1_u        (s_mul_rs1_u                ),
+                .s_rs2_u        (s_mul_rs2_u                ),
+                .s_rs1_val      (s_rs1_val                  ),
+                .s_rs2_val      (s_rs2_val                  ),
+
+                .m_rd_val       (st1_mul_rd_val             )
             );
 
     // branch
@@ -600,6 +641,8 @@ module jelly3_jfive_execution
     logic               st1_slt         ;
     logic               st1_slt_val     ;
     logic               st1_shifter     ;
+    logic               st1_mul         ;
+    logic               st1_div         ;
     logic               st1_load        ;
     logic               st1_valid       ;
     logic               st1_ready       ;
@@ -622,6 +665,8 @@ module jelly3_jfive_execution
             st1_slt     <= 'x;
             st1_slt_val <= 'x;
             st1_shifter <= 'x;
+            st1_mul     <= 'x;
+            st1_div     <= 'x;
             st1_load    <= 'x;
             st1_valid   <= 1'b0;
         end
@@ -645,6 +690,8 @@ module jelly3_jfive_execution
             st1_slt     <= st0_slt    ;
             st1_slt_val <= st0_slt_unsigned ? ~st0_adder_carry : (st0_adder_carry ^ st0_adder_msb_c ^ st0_adder_sign);
             st1_shifter <= st0_shifter;
+            st1_mul     <= st0_mul    ;
+            st1_div     <= st0_div    ;
             st1_load    <= st0_load   ;
             st1_valid   <= st0_valid && st0_valid && s_ready;
         end
@@ -703,6 +750,8 @@ module jelly3_jfive_execution
             st2_rd_idx  <= st1_rd_idx ;
             st2_rd_val  <= st1_slt     ? rval_t'(st1_slt_val) :
                            st1_shifter ? st1_shifter_rd_val   :
+                           st1_mul     ? st1_mul_rd_val       :
+//                         st1_div     ? st1_div_rd_val       :
                            st1_rd_val ;
             st2_rs1_en  <= st1_rs1_en ;
             st2_rs1_idx <= st1_rs1_idx;

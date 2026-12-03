@@ -35,6 +35,8 @@ module jelly3_jfive_core
             parameter   type                    dbus_data_t    = logic         [DBUS_DATA_BITS-1:0] ,
             parameter   int                     DBUS_STRB_BITS = $bits(dbus_data_t) / 8             ,
             parameter   type                    dbus_strb_t    = logic         [DBUS_STRB_BITS-1:0] ,
+            parameter   bit                     ENABLE_MUL     = 0                                  ,
+            parameter   bit                     ENABLE_DIV     = 0                                  ,
 
             parameter   bit     [THREADS-1:0]   INIT_RUN       = 1                                  ,
             parameter   id_t                    INIT_ID        = '0                                 ,
@@ -244,6 +246,8 @@ module jelly3_jfive_core
     logic               id_slt                  ;
     logic               id_logical              ;
     logic               id_shifter              ;
+    logic               id_mul                  ;
+    logic               id_div                  ;
     logic               id_load                 ;
     logic               id_store                ;
     logic               id_branch               ;
@@ -259,6 +263,11 @@ module jelly3_jfive_core
     logic               id_shifter_left         ;
     logic               id_shifter_imm_en       ;
     shamt_t             id_shifter_imm_val      ;
+    logic               id_mul_hi               ;
+    logic               id_mul_rs1_u            ;
+    logic               id_mul_rs2_u            ;
+    logic               id_div_rem              ;
+    logic               id_div_u                ;
     logic   [2:0]       id_branch_mode          ;
     pc_t                id_branch_pc            ;
     size_t              id_mem_size             ;
@@ -288,6 +297,8 @@ module jelly3_jfive_core
                 .BUSY_RDS               (BUSY_RDS               ),
                 .RAW_HAZARD             (RAW_HAZARD             ),
                 .WAW_HAZARD             (WAW_HAZARD             ),
+                .ENABLE_MUL             (ENABLE_MUL             ),
+                .ENABLE_DIV             (ENABLE_DIV             ),
                 .DEVICE                 (DEVICE                 ),
                 .SIMULATION             (SIMULATION             ),
                 .DEBUG                  (DEBUG                  )
@@ -332,6 +343,8 @@ module jelly3_jfive_core
                 .m_slt                  (id_slt                 ),
                 .m_logical              (id_logical             ),
                 .m_shifter              (id_shifter             ),
+                .m_mul                  (id_mul                 ),
+                .m_div                  (id_div                 ),
                 .m_load                 (id_load                ),
                 .m_store                (id_store               ),
                 .m_branch               (id_branch              ),
@@ -347,6 +360,11 @@ module jelly3_jfive_core
                 .m_shifter_left         (id_shifter_left        ),
                 .m_shifter_imm_en       (id_shifter_imm_en      ),
                 .m_shifter_imm_val      (id_shifter_imm_val     ),
+                .m_mul_hi               (id_mul_hi              ),
+                .m_mul_rs1_u            (id_mul_rs1_u           ),
+                .m_mul_rs2_u            (id_mul_rs2_u           ),
+                .m_div_rem              (id_div_rem             ),
+                .m_div_u                (id_div_u               ),
                 .m_branch_mode          (id_branch_mode         ),
                 .m_branch_pc            (id_branch_pc           ),
                 .m_mem_size             (id_mem_size            ),
@@ -395,6 +413,8 @@ module jelly3_jfive_core
                 .BUSY_RDS               (BUSY_RDS               ),
                 .RAW_HAZARD             (RAW_HAZARD             ),
                 .WAW_HAZARD             (WAW_HAZARD             ),
+                .ENABLE_MUL             (ENABLE_MUL             ),
+                .ENABLE_DIV             (ENABLE_DIV             ),
                 .DEVICE                 (DEVICE                 ),
                 .SIMULATION             (SIMULATION             ),
                 .DEBUG                  ("true"                 )
@@ -453,6 +473,8 @@ module jelly3_jfive_core
                 .s_slt                  (id_slt                 ),
                 .s_logical              (id_logical             ),
                 .s_shifter              (id_shifter             ),
+                .s_mul                  (id_mul                 ),
+                .s_div                  (id_div                 ),
                 .s_load                 (id_load                ),
                 .s_store                (id_store               ),
                 .s_branch               (id_branch              ),
@@ -468,6 +490,11 @@ module jelly3_jfive_core
                 .s_shifter_left         (id_shifter_left        ),
                 .s_shifter_imm_en       (id_shifter_imm_en      ),
                 .s_shifter_imm_val      (id_shifter_imm_val     ),
+                .s_mul_hi               (id_mul_hi              ),
+                .s_mul_rs1_u            (id_mul_rs1_u           ),
+                .s_mul_rs2_u            (id_mul_rs2_u           ),
+                .s_div_rem              (id_div_rem             ),
+                .s_div_u                (id_div_u               ),
                 .s_branch_mode          (id_branch_mode         ),
                 .s_branch_pc            (id_branch_pc           ),
                 .s_mem_size             (id_mem_size            ),

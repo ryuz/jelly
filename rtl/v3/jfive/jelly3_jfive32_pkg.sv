@@ -81,6 +81,13 @@ package jelly3_jfive32_pkg;
     localparam  opcode_t    OPCODE_ECALL    = 7'b1110011;
     localparam  opcode_t    OPCODE_EBREAK   = 7'b1110011;
 
+    localparam  opcode_t    OPCODE_CSRRW    = 7'b1110011;
+    localparam  opcode_t    OPCODE_CSRRS    = 7'b1110011;
+    localparam  opcode_t    OPCODE_CSRRC    = 7'b1110011;
+    localparam  opcode_t    OPCODE_CSRRWI   = 7'b1110011;
+    localparam  opcode_t    OPCODE_CSRRSI   = 7'b1110011;
+    localparam  opcode_t    OPCODE_CSRRCI   = 7'b1110011;
+
     // funct3
     localparam  funct3_t    FUNCT3_JALR     = 3'b000;
     localparam  funct3_t    FUNCT3_BEQ      = 3'b000;
@@ -129,6 +136,12 @@ package jelly3_jfive32_pkg;
     localparam  funct3_t    FUNCT3_FENCE    = 3'b000;
     localparam  funct3_t    FUNCT3_ECALL    = 3'b000;
     localparam  funct3_t    FUNCT3_EBREAK   = 3'b000;
+    localparam  funct3_t    FUNCT3_CSRRW    = 3'b001;
+    localparam  funct3_t    FUNCT3_CSRRS    = 3'b010;
+    localparam  funct3_t    FUNCT3_CSRRC    = 3'b011;
+    localparam  funct3_t    FUNCT3_CSRRWI   = 3'b101;
+    localparam  funct3_t    FUNCT3_CSRRSI   = 3'b110;
+    localparam  funct3_t    FUNCT3_CSRRCI   = 3'b111;
 
     // funct7
     localparam  funct7_t    FUNCT7_SLLI     = 7'b0000000;
@@ -182,6 +195,8 @@ function automatic string instr2mnemonic (input instr_t instr);
     logic   signed  [31:0]  imm_u   = {instr[31:12], 12'd0}                                     ;
     logic   signed  [20:0]  imm_j   = {instr[31], instr[19:12], instr[20], instr[30:21], 1'b0}  ;
     shamt_t                 shamt   = instr[20 +: $bits(shamt_t)]                               ;
+    logic           [11:0]  csr_addr = instr[31:20]                                              ;
+    logic           [4:0]   zimm     = instr[19:15]                                              ;
 
     if      ( opcode == OPCODE_LUI                                                          ) return {"lui   ", $sformatf("%s,0x%h",    ridx2name(rd_idx),  imm_u)};
     else if ( opcode == OPCODE_AUIPC                                                        ) return {"auipc ", $sformatf("%s,0x%h",    ridx2name(rd_idx),  imm_u)};
@@ -231,6 +246,12 @@ function automatic string instr2mnemonic (input instr_t instr);
     else if ( opcode == OPCODE_FENCE  && funct3 == FUNCT3_FENCE                             ) return  "fence ";
     else if ( opcode == OPCODE_ECALL  && funct3 == FUNCT3_ECALL                             ) return  "ecall ";
     else if ( opcode == OPCODE_EBREAK && funct3 == FUNCT3_EBREAK                            ) return  "ebreak";
+    else if ( opcode == OPCODE_CSRRW  && funct3 == FUNCT3_CSRRW                             ) return {"csrrw ",  $sformatf("%s,0x%03h,%s", ridx2name(rd_idx), csr_addr, ridx2name(rs1_idx))};
+    else if ( opcode == OPCODE_CSRRS  && funct3 == FUNCT3_CSRRS                             ) return {"csrrs ",  $sformatf("%s,0x%03h,%s", ridx2name(rd_idx), csr_addr, ridx2name(rs1_idx))};
+    else if ( opcode == OPCODE_CSRRC  && funct3 == FUNCT3_CSRRC                             ) return {"csrrc ",  $sformatf("%s,0x%03h,%s", ridx2name(rd_idx), csr_addr, ridx2name(rs1_idx))};
+    else if ( opcode == OPCODE_CSRRWI && funct3 == FUNCT3_CSRRWI                            ) return {"csrrwi",  $sformatf(" %s,0x%03h,%0d", ridx2name(rd_idx), csr_addr, zimm)};
+    else if ( opcode == OPCODE_CSRRSI && funct3 == FUNCT3_CSRRSI                            ) return {"csrrsi",  $sformatf(" %s,0x%03h,%0d", ridx2name(rd_idx), csr_addr, zimm)};
+    else if ( opcode == OPCODE_CSRRCI && funct3 == FUNCT3_CSRRCI                            ) return {"csrrci",  $sformatf(" %s,0x%03h,%0d", ridx2name(rd_idx), csr_addr, zimm)};
     return "Unkwown";
 endfunction
 
