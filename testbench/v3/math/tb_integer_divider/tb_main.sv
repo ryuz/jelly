@@ -83,9 +83,9 @@ module tb_main
     //  stimulus
     // -----------------------------
 
-    // {signed, divisor, dividend} の全組合せ (除数0はスキップ)
+    // {signed, divisor, dividend} の全組合せ
     localparam  type    count_t = logic [1 + DIVISOR_BITS + DIVIDEND_BITS - 1:0];
-    localparam  int     TOTAL   = 2 * ((1 << DIVISOR_BITS) - 1) * (1 << DIVIDEND_BITS);
+    localparam  int     TOTAL   = 2 * (1 << DIVISOR_BITS) * (1 << DIVIDEND_BITS);
 
     count_t     count       ;
     count_t     next_count  ;
@@ -96,7 +96,7 @@ module tb_main
 
     always_ff @(posedge clk) begin
         if ( reset ) begin
-            count   <= count_t'(1) << DIVIDEND_BITS;    // 除数1から開始
+            count   <= '0;
             s_valid <= 1'b0;
             s_end   <= 1'b0;
         end
@@ -111,9 +111,6 @@ module tb_main
                 end
                 else begin
                     next_count = count + 1'b1;
-                    if ( next_count[DIVIDEND_BITS +: DIVISOR_BITS] == '0 ) begin
-                        next_count[DIVIDEND_BITS +: DIVISOR_BITS] = 'd1;    // 除数0はスキップ
-                    end
                     count <= next_count;
                 end
             end
@@ -136,7 +133,8 @@ module tb_main
             exp_divisor  = int'({1'b0, s_divisor}) ;
         end
     end
-    assign s_user = {quotient_t'(exp_dividend / exp_divisor), remainder_t'(exp_dividend % exp_divisor)};
+    assign s_user = exp_divisor == 0 ? {quotient_t'('1), remainder_t'(exp_dividend)} :
+                    {quotient_t'(exp_dividend / exp_divisor), remainder_t'(exp_dividend % exp_divisor)};
 
 
     // -----------------------------

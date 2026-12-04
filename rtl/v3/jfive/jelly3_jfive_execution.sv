@@ -12,39 +12,39 @@
 
 module jelly3_jfive_execution
         #(
-            parameter   int                     XLEN           = 32                                 ,
-            parameter   int                     THREADS        = 4                                  ,
-            parameter   int                     ID_BITS        = THREADS > 1 ? $clog2(THREADS) : 1  ,
-            parameter   type                    id_t           = logic         [ID_BITS-1:0]        ,
-            parameter   int                     PHASE_BITS     = 1                                  ,
-            parameter   type                    phase_t        = logic         [PHASE_BITS-1:0]     ,
-            parameter   int                     PC_BITS        = 32                                 ,
-            parameter   type                    pc_t           = logic         [PC_BITS-1:0]        ,
-            parameter   int                     INSTR_BITS     = 32                                 ,
-            parameter   type                    instr_t        = logic         [INSTR_BITS-1:0]     ,
-            parameter   type                    ridx_t         = logic         [4:0]                ,
-            parameter   type                    rval_t         = logic signed  [XLEN-1:0]           ,
-            parameter   int                     SHAMT_BITS     = $clog2(XLEN)                       ,
-            parameter   type                    shamt_t        = logic         [$clog2(XLEN)-1:0]   ,
-            parameter   int                     ADDR_BITS      = $bits(rval_t)                      ,
-            parameter   type                    addr_t         = logic         [ADDR_BITS-1:0]      ,
-            parameter   int                     DATA_BITS      = $bits(rval_t)                      ,
-            parameter   type                    data_t         = logic         [DATA_BITS-1:0]      ,
-            parameter   int                     STRB_BITS      = $bits(data_t) / 8                  ,
-            parameter   type                    strb_t         = logic         [STRB_BITS-1:0]      ,
-            parameter   type                    size_t         = logic         [1:0]                ,
-            parameter   int                     LS_UNITS       = 2                                  ,
-            parameter   rval_t  [LS_UNITS-1:0]  LS_ADDRS_LO    = '{32'h8000_0000, 32'h0000_0000}    ,
-            parameter   rval_t  [LS_UNITS-1:0]  LS_ADDRS_HI    = '{32'hffff_ffff, 32'h7fff_ffff}    ,
-            parameter   int                     LOAD_QUES      = 2                                  ,
-            parameter   int                     BUSY_RDS       = 3 + LS_UNITS * (LOAD_QUES + 1)     ,
-            parameter   bit                     RAW_HAZARD     = 1'b1                               ,
-            parameter   bit                     WAW_HAZARD     = 1'b1                               ,
-            parameter   bit                     ENABLE_MUL     = 0                                  ,
-            parameter   bit                     ENABLE_DIV     = 0                                  ,
-            parameter                           DEVICE         = "RTL"                              ,
-            parameter                           SIMULATION     = "false"                            ,
-            parameter                           DEBUG          = "false"                            
+            parameter   int                     XLEN           = 32                                                     ,
+            parameter   int                     THREADS        = 4                                                      ,
+            parameter   int                     ID_BITS        = THREADS > 1 ? $clog2(THREADS) : 1                      ,
+            parameter   type                    id_t           = logic         [ID_BITS-1:0]                            ,
+            parameter   int                     PHASE_BITS     = 1                                                      ,
+            parameter   type                    phase_t        = logic         [PHASE_BITS-1:0]                         ,
+            parameter   int                     PC_BITS        = 32                                                     ,
+            parameter   type                    pc_t           = logic         [PC_BITS-1:0]                            ,
+            parameter   int                     INSTR_BITS     = 32                                                     ,
+            parameter   type                    instr_t        = logic         [INSTR_BITS-1:0]                         ,
+            parameter   type                    ridx_t         = logic         [4:0]                                    ,
+            parameter   type                    rval_t         = logic signed  [XLEN-1:0]                               ,
+            parameter   int                     SHAMT_BITS     = $clog2(XLEN)                                           ,
+            parameter   type                    shamt_t        = logic         [$clog2(XLEN)-1:0]                       ,
+            parameter   int                     ADDR_BITS      = $bits(rval_t)                                          ,
+            parameter   type                    addr_t         = logic         [ADDR_BITS-1:0]                          ,
+            parameter   int                     DATA_BITS      = $bits(rval_t)                                          ,
+            parameter   type                    data_t         = logic         [DATA_BITS-1:0]                          ,
+            parameter   int                     STRB_BITS      = $bits(data_t) / 8                                      ,
+            parameter   type                    strb_t         = logic         [STRB_BITS-1:0]                          ,
+            parameter   type                    size_t         = logic         [1:0]                                    ,
+            parameter   int                     LS_UNITS       = 2                                                      ,
+            parameter   rval_t  [LS_UNITS-1:0]  LS_ADDRS_LO    = '{32'h8000_0000, 32'h0000_0000}                        ,
+            parameter   rval_t  [LS_UNITS-1:0]  LS_ADDRS_HI    = '{32'hffff_ffff, 32'h7fff_ffff}                        ,
+            parameter   int                     LOAD_QUES      = 2                                                      ,
+            parameter   bit                     ENABLE_MUL     = 0                                                      ,
+            parameter   bit                     ENABLE_DIV     = 0                                                      ,
+            parameter   int                     BUSY_RDS       = 3 + LS_UNITS * (LOAD_QUES + 1) + (ENABLE_DIV ? 1 : 0)  ,
+            parameter   bit                     RAW_HAZARD     = 1'b1                                                   ,
+            parameter   bit                     WAW_HAZARD     = 1'b1                                                   ,
+            parameter                           DEVICE         = "RTL"                                                  ,
+            parameter                           SIMULATION     = "false"                                                ,
+            parameter                           DEBUG          = "false"                                                
         )
         (
             input   var logic                   reset               ,
@@ -290,6 +290,8 @@ module jelly3_jfive_execution
     logic               st0_shifter_left        ;
     logic               st0_shifter_imm_en      ;
     shamt_t             st0_shifter_imm_val     ;
+    logic               st0_div_rem             ;
+    logic               st0_div_u               ;
     logic   [2:0]       st0_branch_mode         ;
     pc_t                st0_branch_pc           ;
     size_t              st0_mem_size            ;
@@ -345,6 +347,8 @@ module jelly3_jfive_execution
             st0_shifter_left        <= 'x       ;
             st0_shifter_imm_en      <= 'x       ;
             st0_shifter_imm_val     <= 'x       ;
+            st0_div_rem             <= 'x       ;
+            st0_div_u               <= 'x       ;
             st0_branch_mode         <= 'x       ;
             st0_branch_pc           <= 'x       ;
             st0_mem_size            <= 'x       ;
@@ -394,6 +398,8 @@ module jelly3_jfive_execution
             st0_shifter_left        <= s_shifter_left       ;
             st0_shifter_imm_en      <= s_shifter_imm_en     ;
             st0_shifter_imm_val     <= s_shifter_imm_val    ;
+            st0_div_rem             <= s_div_rem            ;
+            st0_div_u               <= s_div_u              ;
             st0_branch_mode         <= s_branch_mode        ;
             st0_branch_pc           <= s_branch_pc          ;
             st0_mem_size            <= s_mem_size           ;
@@ -483,6 +489,79 @@ module jelly3_jfive_execution
 
                 .m_rd_val       (st1_mul_rd_val             )
             );
+
+    // divider
+    logic       div_ready           ;
+    id_t        divider_id          ;
+    pc_t        divider_pc          ;
+    instr_t     divider_instr       ;
+    logic       divider_rd_en       ;
+    ridx_t      divider_rd_idx      ;
+    rval_t      divider_rd_val      ;
+    logic       divider_valid       ;
+    logic       divider_ready       ;
+    id_t        divider_busy_id     ;
+    logic       divider_busy_en     ;
+    ridx_t      divider_busy_idx    ;
+    if ( ENABLE_DIV ) begin : enable_div
+        jelly3_jfive_divider
+                #(
+                    .XLEN           (XLEN                   ),
+                    .ID_BITS        (ID_BITS                ),
+                    .id_t           (id_t                   ),
+                    .pc_t           (pc_t                   ),
+                    .instr_t        (instr_t                ),
+                    .ridx_t         (ridx_t                 ),
+                    .rval_t         (rval_t                 ),
+                    .DEVICE         (DEVICE                 ),
+                    .SIMULATION     (SIMULATION             ),
+                    .DEBUG          (DEBUG                  )
+                )
+            u_jfive_divider
+                (
+                    .reset          (reset                  ),
+                    .clk            (clk                    ),
+                    .cke            (cke                    ),
+
+                    .busy_id        (divider_busy_id        ),
+                    .busy_rd_en     (divider_busy_en        ),
+                    .busy_rd_idx    (divider_busy_idx       ),
+                    
+                    .s_id           (st0_id                 ),
+                    .s_pc           (st0_pc                 ),
+                    .s_instr        (st0_instr              ),
+                    .s_rem          (st0_div_rem            ),
+                    .s_unsigned     (st0_div_u              ),
+                    .s_rs1_val      (st0_rs1_val            ),
+                    .s_rs2_val      (st0_rs2_val            ),
+                    .s_rd_en        (st0_rd_en              ),
+                    .s_rd_idx       (st0_rd_idx             ),
+                    .s_valid        (st0_valid && st0_div && st0_ready),
+                    .s_ready        (div_ready              ),
+
+                    .m_id           (divider_id             ),
+                    .m_pc           (divider_pc             ),
+                    .m_instr        (divider_instr          ),
+                    .m_rd_en        (divider_rd_en          ),
+                    .m_rd_idx       (divider_rd_idx         ),
+                    .m_rd_val       (divider_rd_val         ),
+                    .m_valid        (divider_valid          ),
+                    .m_ready        (divider_ready          )
+                );
+    end
+    else begin : disable_div
+        assign div_ready        = 1'b1  ;
+        assign divider_id       = 'x    ;
+        assign divider_pc       = 'x    ;
+        assign divider_instr    = 'x    ;
+        assign divider_rd_en    = 'x    ;
+        assign divider_rd_idx   = 'x    ;
+        assign divider_rd_val   = 'x    ;
+        assign divider_valid    = 1'b0  ;
+        assign divider_busy_id  = 'x    ;
+        assign divider_busy_en  = 'x    ;
+        assign divider_busy_idx = 'x    ;
+    end
 
     // branch
     jelly3_jfive_branch
@@ -697,7 +776,8 @@ module jelly3_jfive_execution
         end
     end
 
-    assign st0_ready = !st1_valid || (st1_ready && &mem_ready);
+    assign st0_ready = (!st1_valid || (st1_ready && &mem_ready))
+                       && (!st0_valid || !st0_div || div_ready);
 
 
     // -----------------------------------------
@@ -766,9 +846,16 @@ module jelly3_jfive_execution
     end
 
     // busy
-    assign busy_id      = {que_id,     st0_id,     st1_id,     st2_id    , load_id     };
-    assign busy_rd_en   = {que_rd_en,  st0_rd_en,  st1_rd_en,  st2_rd_en , load_busy_en};
-    assign busy_rd_idx  = {que_rd_idx, st0_rd_idx, st1_rd_idx, st2_rd_idx, load_rd_idx };
+    if ( ENABLE_DIV ) begin : busy_with_div
+        assign busy_id      = {que_id,     st0_id,     st1_id,     st2_id    , load_id     , divider_busy_id };
+        assign busy_rd_en   = {que_rd_en,  st0_rd_en,  st1_rd_en,  st2_rd_en , load_busy_en, divider_busy_en };
+        assign busy_rd_idx  = {que_rd_idx, st0_rd_idx, st1_rd_idx, st2_rd_idx, load_rd_idx , divider_busy_idx};
+    end
+    else begin : busy_no_div
+        assign busy_id      = {que_id,     st0_id,     st1_id,     st2_id    , load_id     };
+        assign busy_rd_en   = {que_rd_en,  st0_rd_en,  st1_rd_en,  st2_rd_en , load_busy_en};
+        assign busy_rd_idx  = {que_rd_idx, st0_rd_idx, st1_rd_idx, st2_rd_idx, load_rd_idx };
+    end
 
     // writeback
     always_comb begin
@@ -778,6 +865,14 @@ module jelly3_jfive_execution
         wb_rd_en  = st2_rd_en  ;
         wb_rd_idx = st2_rd_idx ;
         wb_rd_val = st2_rd_val ;
+        if ( divider_valid ) begin
+            wb_id     = divider_id    ;
+            wb_pc     = divider_pc    ;
+            wb_instr  = divider_instr ;
+            wb_rd_en  = divider_rd_en ;
+            wb_rd_idx = divider_rd_idx;
+            wb_rd_val = divider_rd_val;
+        end
         for ( int i = 0; i < LS_UNITS; i++ ) begin
             if ( load_valid[i] ) begin
                 wb_id     = load_id    [i];
@@ -800,11 +895,15 @@ module jelly3_jfive_execution
                 ready = 1'b0;
             end
         end
-
+        divider_ready = ready;
+        if ( divider_valid ) begin
+            ready = 1'b0;
+        end
         st1_ready = !(st2_valid && st2_rd_en) || ready;
     end
 
 
+    // debug
     (* mark_debug = DEBUG *)    id_t        exe_id        ;
     (* mark_debug = DEBUG *)    pc_t        exe_pc        ;
     (* mark_debug = DEBUG *)    instr_t     exe_instr     ;

@@ -21,7 +21,8 @@ cd ..
 
 rm -fr hex
 mkdir hex
-cp riscv-tests/isa/rv32ui-p-* riscv-tests/isa/rv32um-p-mul* hex/
+cp riscv-tests/isa/rv32ui-p-* riscv-tests/isa/rv32um-p-mul* \
+   riscv-tests/isa/rv32um-p-div* riscv-tests/isa/rv32um-p-rem* hex/
 
 cd hex
 find . -type f ! -name "*.*" -exec riscv64-unknown-elf-objcopy -O binary {} {}.bin \;
