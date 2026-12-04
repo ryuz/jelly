@@ -9,7 +9,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     for name in src_files.into_iter() {
         Build::new()
-            .flag("-march=rv32i")
+            .flag("-march=rv32im")
             .flag("-mabi=ilp32")
             .file(name[0])
             .compile(name[1]);
