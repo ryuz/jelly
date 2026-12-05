@@ -28,10 +28,6 @@ module jelly3_jfive_execution_arbiter
             parameter           DEBUG       = "false"                           
         )
         (
-            input   var logic                   reset       ,
-            input   var logic                   clk         ,
-            input   var logic                   cke         ,
-
             input  var id_t     [N-1:0]         s_id        ,
             input  var pc_t     [N-1:0]         s_pc        ,
             input  var instr_t  [N-1:0]         s_instr     ,
@@ -49,45 +45,28 @@ module jelly3_jfive_execution_arbiter
             output  var rval_t                  m_rd_val    
         );
 
-    // writeback
+    
     always_comb begin
-        s_ready  = 1'b1 ;
+        s_ready  = '0   ;
         m_id     = 'x   ;
         m_pc     = 'x   ;
         m_instr  = 'x   ;
-        m_rd_en  = 'x   ;
+        m_rd_en  = 1'b0 ;
         m_rd_idx = 'x   ;
         m_rd_val = 'x   ;
         for ( int i = 0; i < N; i++ ) begin
-            if ( s_rd_en ) begin
-                wb_id     = load_id    [i];
-                wb_pc     = load_pc    [i];
-                wb_instr  = load_instr [i];
-                wb_rd_en  = load_rd_en [i];
-                wb_rd_idx = load_rd_idx[i];
-                wb_rd_val = load_rd_val[i];
+            if ( s_valid[i] ) begin
+                m_id     = s_id    [i];
+                m_pc     = s_pc    [i];
+                m_instr  = s_instr [i];
+                m_rd_en  = s_rd_en [i];
+                m_rd_idx = s_rd_idx[i];
+                m_rd_val = s_rd_val[i];
+                s_ready[i] = 1'b1;
                 break;
             end
         end
     end
-
-    // ready
-    always_comb begin
-        automatic logic ready = 1'b1;
-        for ( int i = 0; i < LS_UNITS; i++ ) begin
-            load_ready[i] = ready;
-            if ( load_valid[i] ) begin
-                ready = 1'b0;
-            end
-        end
-        divider_ready = ready;
-        if ( divider_valid ) begin
-            ready = 1'b0;
-        end
-        st1_ready = !(st2_valid && st2_rd_en) || ready;
-    end
-
-
 
 endmodule
 

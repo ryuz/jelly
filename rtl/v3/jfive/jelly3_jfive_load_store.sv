@@ -337,7 +337,7 @@ module jelly3_jfive_load_store
         end
     end
 
-    assign dbus_rready = m_ready;
+    assign dbus_rready = !m_valid || m_ready;
 
     assign queout_ready  = (dbus_rvalid && dbus_rready); // || !queout_valid;
 
