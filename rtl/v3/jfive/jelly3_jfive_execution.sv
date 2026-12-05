@@ -430,7 +430,7 @@ module jelly3_jfive_execution
     assign st0_valid        = st0_valid_reg     && st0_phase_en;
     assign st0_branch_valid = st0_branch  &&  st0_valid  && st0_ready;
 
-    assign s_ready = (s_valid && s_div) ? div_ready : (!st0_valid || st0_ready);
+    assign s_ready = !st0_valid || st0_ready;
 
 
     // -----------------------------------------
@@ -536,16 +536,16 @@ module jelly3_jfive_execution
                     .busy_rd_en     (divider_busy_en        ),
                     .busy_rd_idx    (divider_busy_idx       ),
                     
-                    .s_id           (s_id                 ),
-                    .s_pc           (s_pc                 ),
-                    .s_instr        (s_instr              ),
-                    .s_rem          (s_div_rem            ),
-                    .s_unsigned     (s_div_u              ),
-                    .s_rs1_val      (s_rs1_val            ),
-                    .s_rs2_val      (s_rs2_val            ),
-                    .s_rd_en        (s_rd_en              ),
-                    .s_rd_idx       (s_rd_idx             ),
-                    .s_valid        (s_valid && s_div ),//&& s_ready),
+                    .s_id           (st0_id                 ),
+                    .s_pc           (st0_pc                 ),
+                    .s_instr        (st0_instr              ),
+                    .s_rem          (st0_div_rem            ),
+                    .s_unsigned     (st0_div_u              ),
+                    .s_rs1_val      (st0_rs1_val            ),
+                    .s_rs2_val      (st0_rs2_val            ),
+                    .s_rd_en        (st0_rd_en              ),
+                    .s_rd_idx       (st0_rd_idx             ),
+                    .s_valid        (st0_valid && st0_div && st0_ready),
                     .s_ready        (div_ready              ),
 
                     .m_id           (divider_id             ),
@@ -785,8 +785,8 @@ module jelly3_jfive_execution
         end
     end
 
-    assign st0_ready = (!st1_valid || (st1_ready && &mem_ready));
-//                     && (!st0_valid || !st0_div || div_ready);
+    assign st0_ready = (!st1_valid || (st1_ready && &mem_ready))
+                    && (!st0_valid || !st0_div || div_ready);
 
 
     // -----------------------------------------
