@@ -7,7 +7,7 @@ use jelly_mem_access::*;
 
 
 fn main() -> Result<()> {
-    println!("Hello JFive");
+    println!("Hello JFive on ZCU104");
 
     // UIOを開く
     let uio_acc = UioAccessor::<u32>::new_with_name("uio_pl_peri").expect("Failed to open uio");

@@ -161,8 +161,8 @@ module zcu104_jfive_sample
     localparam  type                        m_axi4l_data_t    = logic   [M_AXI4L_ADDR_BITS-1:0]     ;
     localparam  rval_t  [M_AXI4L_PORTS-1:0] M_AXI4L_ADDRS_LO  = '{32'hc000_0000, 32'h8000_0000}     ;
     localparam  rval_t  [M_AXI4L_PORTS-1:0] M_AXI4L_ADDRS_HI  = '{32'hffff_ffff, 32'hbfff_ffff}     ;
-    localparam  bit                         ENABLE_MUL        = 0                                   ;
-    localparam  bit                         ENABLE_DIV        = 0                                   ;
+    localparam  bit                         ENABLE_MUL        = 1                                   ;
+    localparam  bit                         ENABLE_DIV        = 1                                   ;
     localparam  bit     [THREADS-1:0]       INIT_RUN          = THREADS'((1 << THREADS)-1)          ;
     localparam  id_t                        INIT_ID           = '0                                  ;
 //  localparam  pc_t    [THREADS-1:0]       INIT_PC           = '{32'h00}                           ; // THREADS = 1

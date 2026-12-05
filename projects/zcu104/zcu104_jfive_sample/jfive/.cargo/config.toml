@@ -1,6 +1,5 @@
 [target.riscv32i-unknown-none-elf]
-rustflags = ["-C", "link-args=-Tlink.lds"]
-#rustflags = ["-C", "link-args=-Tlink.lds", "target-feature=+m"]
+rustflags = ["-C", "link-args=-Tlink.lds", "-C", "target-feature=+m"]
 
 [build]
 target = "riscv32i-unknown-none-elf"
