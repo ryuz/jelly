@@ -465,30 +465,37 @@ module jelly3_jfive_execution
             );
 
     // multiplier
-    rval_t      st1_mul_rd_val;
-    jelly3_jfive_multiplier
-            #(
-                .XLEN           (XLEN                       ),
-                .rval_t         (rval_t                     ),
-                .DEVICE         (DEVICE                     ),
-                .SIMULATION     (SIMULATION                 ),
-                .DEBUG          (DEBUG                      )
-            )
-        u_jfive_multiplier
-            (
-                .reset          ,
-                .clk            ,
-                .cke0           (cke && s_ready             ),
-                .cke1           (cke && st0_ready           ),
+    rval_t      st2_mul_rd_val;
+    if ( ENABLE_MUL ) begin : enable_mul
+        jelly3_jfive_multiplier
+                #(
+                    .XLEN           (XLEN                       ),
+                    .rval_t         (rval_t                     ),
+                    .DEVICE         (DEVICE                     ),
+                    .SIMULATION     (SIMULATION                 ),
+                    .DEBUG          (DEBUG                      )
+                )
+            u_jfive_multiplier
+                (
+                    .reset          ,
+                    .clk            ,
+                    .cke0           (cke && s_ready             ),
+                    .cke1           (cke && st0_ready           ),
+                    .cke2           (cke && st1_ready           ),
 
-                .s_hi           (s_mul_hi                   ),
-                .s_rs1_u        (s_mul_rs1_u                ),
-                .s_rs2_u        (s_mul_rs2_u                ),
-                .s_rs1_val      (s_rs1_val                  ),
-                .s_rs2_val      (s_rs2_val                  ),
+                    .s_hi           (s_mul_hi                   ),
+                    .s_rs1_u        (s_mul_rs1_u                ),
+                    .s_rs2_u        (s_mul_rs2_u                ),
+                    .s_rs1_val      (s_rs1_val                  ),
+                    .s_rs2_val      (s_rs2_val                  ),
 
-                .m_rd_val       (st1_mul_rd_val             )
-            );
+                    .m_rd_val       (st2_mul_rd_val             )
+                );
+    end
+    else begin : disable_mul
+        assign st2_mul_rd_val = '0;
+    end
+    
 
     // divider
     logic       div_ready           ;
@@ -798,7 +805,8 @@ module jelly3_jfive_execution
     logic               st2_rs2_en      ;
     ridx_t              st2_rs2_idx     ;
     rval_t              st2_rs2_val     ;
-    logic               st2_shifter     ;
+//  logic               st2_shifter     ;
+    logic               st2_mul         ;
     logic               st2_load        ;
     logic               st2_valid       ;
 
@@ -817,8 +825,9 @@ module jelly3_jfive_execution
             st2_rs2_en  <= 'x;
             st2_rs2_idx <= 'x;
             st2_rs2_val <= 'x;
-            st2_shifter <= 'x;
+//          st2_shifter <= 'x;
             st2_load    <= 'x;
+            st2_mul     <= 'x;
             st2_valid   <= 1'b0;
         end
         else if ( cke && st1_ready ) begin
@@ -830,7 +839,7 @@ module jelly3_jfive_execution
             st2_rd_idx  <= st1_rd_idx ;
             st2_rd_val  <= st1_slt     ? rval_t'(st1_slt_val) :
                            st1_shifter ? st1_shifter_rd_val   :
-                           st1_mul     ? st1_mul_rd_val       :
+//                         st1_mul     ? st1_mul_rd_val       :
 //                         st1_div     ? st1_div_rd_val       :
                            st1_rd_val ;
             st2_rs1_en  <= st1_rs1_en ;
@@ -839,7 +848,8 @@ module jelly3_jfive_execution
             st2_rs2_en  <= st1_rs2_en ;
             st2_rs2_idx <= st1_rs2_idx;
             st2_rs2_val <= st1_rs2_val;
-            st2_shifter <= st1_shifter;
+//          st2_shifter <= st1_shifter;
+            st2_mul     <= st1_mul;
             st2_load    <= st1_load   ;
             st2_valid   <= st1_valid  ;
         end
@@ -864,7 +874,7 @@ module jelly3_jfive_execution
         wb_instr  = st2_instr  ;
         wb_rd_en  = st2_rd_en  ;
         wb_rd_idx = st2_rd_idx ;
-        wb_rd_val = st2_rd_val ;
+        wb_rd_val = st2_mul ? st2_mul_rd_val : st2_rd_val ;
         if ( divider_valid ) begin
             wb_id     = divider_id    ;
             wb_pc     = divider_pc    ;

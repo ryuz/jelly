@@ -23,6 +23,7 @@ module jelly3_jfive_multiplier
             input   var logic           clk         ,
             input   var logic           cke0        ,
             input   var logic           cke1        ,
+            input   var logic           cke2        ,
 
             // input
             input   var logic           s_hi        ,
@@ -40,50 +41,37 @@ module jelly3_jfive_multiplier
     localparam  int  RD_EXT_BITS = $bits(rs_ext_t) * 2              ;
     localparam  type rd_ext_t    = logic   signed [RD_EXT_BITS-1:0] ;
 
-
-    // ------------------------------------
-    //   stage 0
-    // ------------------------------------
-
-    rs_ext_t    rs1_ext;
-    rs_ext_t    rs2_ext;
-    assign rs1_ext = s_rs1_u ? rs_ext_t'({1'b0, s_rs1_val}) : rs_ext_t'($signed(s_rs1_val));
-    assign rs2_ext = s_rs2_u ? rs_ext_t'({1'b0, s_rs2_val}) : rs_ext_t'($signed(s_rs2_val));
-
+    // calculate
     logic       st0_hi      ;
-    rd_ext_t    st0_rd_val  ;
-
-    always_ff @(posedge clk) begin
-        if ( reset ) begin
-           st0_hi     <= 'x;
-           st0_rd_val <= 'x;
-        end
-        else if ( cke0 ) begin
-           st0_hi     <= s_hi;
-           st0_rd_val <= rs1_ext * rs2_ext;
-        end
-    end
-
-    // ------------------------------------
-    //  stage 1
-    // ------------------------------------
-
+    rs_ext_t    st0_rs1     ;
+    rs_ext_t    st0_rs2     ;
     logic       st1_hi      ;
     rd_ext_t    st1_rd_val  ;
+    logic       st2_hi      ;
+    rd_ext_t    st2_rd_val  ;
     always_ff @(posedge clk) begin
+        // stage0
+        if ( cke0 ) begin
+            st0_hi  <= s_hi;
+            st0_rs1 <= s_rs1_u ? rs_ext_t'({1'b0, s_rs1_val}) : rs_ext_t'($signed(s_rs1_val));
+            st0_rs2 <= s_rs2_u ? rs_ext_t'({1'b0, s_rs2_val}) : rs_ext_t'($signed(s_rs2_val));
+        end
+
+        // stage1
         if ( cke1 ) begin
-           st1_hi     <= st0_hi     ;
-           st1_rd_val <= st0_rd_val ;
+           st1_hi     <= st0_hi;
+           st1_rd_val <= st0_rs1 * st0_rs2;
+        end
+
+        // stage2
+        if ( cke2 ) begin
+           st2_hi     <= st1_hi     ;
+           st2_rd_val <= st1_rd_val;
         end
     end
 
-
-    // ------------------------------------
     //  output
-    // ------------------------------------
-    
-    assign m_rd_val = st1_hi ? rval_t'(st1_rd_val >> $bits(rval_t)) : rval_t'(st1_rd_val);
-
+    assign m_rd_val = st2_hi ? rval_t'(st2_rd_val >> $bits(rval_t)) : rval_t'(st2_rd_val);
 
 endmodule
 
