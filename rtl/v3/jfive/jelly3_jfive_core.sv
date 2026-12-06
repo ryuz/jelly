@@ -36,6 +36,7 @@ module jelly3_jfive_core
             parameter   int                     DBUS_STRB_BITS = $bits(dbus_data_t) / 8             ,
             parameter   type                    dbus_strb_t    = logic         [DBUS_STRB_BITS-1:0] ,
             parameter   bit                     ENABLE_MUL     = 0                                  ,
+            parameter   bit                     MUL_ITERATIVE  = 0                                  ,
             parameter   bit                     ENABLE_DIV     = 0                                  ,
 
             parameter   bit     [THREADS-1:0]   INIT_RUN       = 1                                  ,
@@ -208,7 +209,9 @@ module jelly3_jfive_core
     //  Instruction Decode
     // -----------------------------
 
-    localparam  int     BUSY_RDS         = 3 + LS_UNITS * (LOAD_QUES + 1) + (ENABLE_DIV ? 1 : 0);
+    localparam  int     BUSY_RDS         = 3 + LS_UNITS * (LOAD_QUES + 1)
+                                         + (ENABLE_MUL && MUL_ITERATIVE ? 1 : 0)
+                                         + (ENABLE_DIV ? 1 : 0)             ;
     localparam  bit     RAW_HAZARD       = 1'b1                             ;
     localparam  bit     WAW_HAZARD       = 1'b1                             ;
     localparam  int     SHAMT_BITS       = $clog2(XLEN)                     ;
@@ -414,6 +417,7 @@ module jelly3_jfive_core
                 .RAW_HAZARD             (RAW_HAZARD             ),
                 .WAW_HAZARD             (WAW_HAZARD             ),
                 .ENABLE_MUL             (ENABLE_MUL             ),
+                .MUL_ITERATIVE          (MUL_ITERATIVE          ),
                 .ENABLE_DIV             (ENABLE_DIV             ),
                 .DEVICE                 (DEVICE                 ),
                 .SIMULATION             (SIMULATION             ),

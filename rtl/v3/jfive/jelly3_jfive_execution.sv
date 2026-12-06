@@ -552,13 +552,13 @@ module jelly3_jfive_execution
                     .s_instr        (st0_instr              ),
                     .s_hi           (st0_mul_hi             ),
                     .s_rs1_u        (st0_mul_rs1_u          ),
-                    .s_rs2_u        (st0_mul_rs1_u          ),
+                    .s_rs2_u        (st0_mul_rs2_u          ),
                     .s_rs1_val      (st0_rs1_val            ),
                     .s_rs2_val      (st0_rs2_val            ),
                     .s_rd_en        (st0_rd_en              ),
                     .s_rd_idx       (st0_rd_idx             ),
-                    .s_valid        (st0_valid && st0_div && st0_ready),
-                    .s_ready        (div_ready              ),
+                    .s_valid        (st0_valid && st0_mul && st0_ready),
+                    .s_ready        (muli_ready             ),
 
                     .m_id           (multiplier_id          ),
                     .m_pc           (multiplier_pc          ),
@@ -848,7 +848,7 @@ module jelly3_jfive_execution
             st1_phase   <= st0_phase  ;
             st1_pc      <= st0_pc     ;
             st1_instr   <= st0_instr  ;
-            st1_rd_en   <= st0_rd_en && !st0_load && st0_valid;
+            st1_rd_en   <= st0_rd_en && !st0_load && st0_valid && (!ENABLE_DIV || !st0_div) && (!ENABLE_MUL || !MUL_ITERATIVE || !st0_mul);
             st1_rd_idx  <= st0_rd_idx ;
             st1_rd_val  <= st0_adder   ? st0_adder_rd_val   :
                            st0_logical ? st0_logical_rd_val :
@@ -997,7 +997,7 @@ module jelly3_jfive_execution
     
 
     // write back arbiter
-    localparam int ARB_NUM = LS_UNITS + (ENABLE_DIV ? 1 : 0) + 1;
+    localparam int ARB_NUM = LS_UNITS + (ENABLE_DIV ? 1 : 0) + (ENABLE_MUL && MUL_ITERATIVE ? 1 : 0) + 1;
     id_t    [ARB_NUM-1:0]   arb_id      ;
     pc_t    [ARB_NUM-1:0]   arb_pc      ;
     instr_t [ARB_NUM-1:0]   arb_instr   ;
