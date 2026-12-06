@@ -10,7 +10,7 @@
 `default_nettype none
 
 
-module jelly3_jfive_multiplier
+module jelly3_jfive_multiplier_pipelined
         #(
             parameter   int     XLEN        = 32                        ,
             parameter   type    rval_t      = logic [XLEN-1:0]          ,

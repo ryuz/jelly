@@ -14,11 +14,11 @@ module tb_main
 
     parameter   bit     RAND_BUSY         = 1                                       ;
 
-    localparam  int     MULTIPLICAND_BITS = 8                                       ;
-    localparam  type    multiplicand_t    = logic [MULTIPLICAND_BITS-1:0]           ;
-    localparam  int     MULTIPLIER_BITS   = 4                                       ;
-    localparam  type    multiplier_t      = logic [MULTIPLIER_BITS-1:0]             ;
-    localparam  int     PRODUCT_BITS      = MULTIPLICAND_BITS + MULTIPLIER_BITS     ;
+    localparam  int     DATA0_BITS        = 8                                       ;
+    localparam  type    data0_t           = logic [DATA0_BITS-1:0]                  ;
+    localparam  int     DATA1_BITS        = 4                                       ;
+    localparam  type    data1_t           = logic [DATA1_BITS-1:0]                  ;
+    localparam  int     PRODUCT_BITS      = DATA0_BITS + DATA1_BITS                 ;
     localparam  type    product_t         = logic [PRODUCT_BITS-1:0]                ;
 
     // user で期待値を搬送
@@ -30,26 +30,27 @@ module tb_main
         cke <= RAND_BUSY ? 1'($urandom) : 1'b1;
     end
 
-    logic           s_signed        ;
-    user_t          s_user          ;
-    multiplicand_t  s_multiplicand  ;
-    multiplier_t    s_multiplier    ;
-    logic           s_valid         ;
-    logic           s_ready         ;
+    logic       s_signed0   ;
+    logic       s_signed1   ;
+    user_t      s_user      ;
+    data0_t     s_data0     ;
+    data1_t     s_data1     ;
+    logic       s_valid     ;
+    logic       s_ready     ;
 
-    user_t          m_user          ;
-    product_t       m_product       ;
-    logic           m_valid         ;
-    logic           m_ready         ;
+    user_t      m_user      ;
+    product_t   m_data      ;
+    logic       m_valid     ;
+    logic       m_ready     ;
 
     jelly3_integer_multiplier
             #(
                 .USER_BITS          (USER_BITS          ),
                 .user_t             (user_t             ),
-                .MULTIPLICAND_BITS  (MULTIPLICAND_BITS  ),
-                .multiplicand_t     (multiplicand_t     ),
-                .MULTIPLIER_BITS    (MULTIPLIER_BITS    ),
-                .multiplier_t       (multiplier_t       ),
+                .DATA0_BITS         (DATA0_BITS         ),
+                .data0_t            (data0_t            ),
+                .DATA1_BITS         (DATA1_BITS         ),
+                .data1_t            (data1_t            ),
                 .PRODUCT_BITS       (PRODUCT_BITS       ),
                 .product_t          (product_t          )
             )
@@ -60,14 +61,15 @@ module tb_main
                 .cke            ,
 
                 .s_user         ,
-                .s_signed       ,
-                .s_multiplicand ,
-                .s_multiplier   ,
+                .s_signed0      ,
+                .s_signed1      ,
+                .s_data0        ,
+                .s_data1        ,
                 .s_valid        ,
                 .s_ready        ,
 
                 .m_user         ,
-                .m_product      ,
+                .m_data         ,
                 .m_valid        ,
                 .m_ready        
             );
@@ -77,15 +79,16 @@ module tb_main
     //  stimulus
     // -----------------------------
 
-    // {signed, multiplier, multiplicand} の全組合せ
-    localparam  type    count_t = logic [1 + MULTIPLIER_BITS + MULTIPLICAND_BITS - 1:0];
-    localparam  int     TOTAL   = 2 * (1 << MULTIPLIER_BITS) * (1 << MULTIPLICAND_BITS);
+    // {signed0, signed1, data1, data0} の全組合せ
+    localparam  type    count_t = logic [2 + DATA1_BITS + DATA0_BITS - 1:0];
+    localparam  int     TOTAL   = 4 * (1 << DATA1_BITS) * (1 << DATA0_BITS);
 
     count_t     count       ;
     logic       s_end       ;
-    assign s_signed       = count[MULTIPLICAND_BITS + MULTIPLIER_BITS]      ;
-    assign s_multiplicand = count[0                 +: MULTIPLICAND_BITS]   ;
-    assign s_multiplier   = count[MULTIPLICAND_BITS +: MULTIPLIER_BITS]     ;
+    assign s_signed0 = count[DATA0_BITS + DATA1_BITS + 1];
+    assign s_signed1 = count[DATA0_BITS + DATA1_BITS    ];
+    assign s_data0   = count[0             +: DATA0_BITS];
+    assign s_data1   = count[DATA0_BITS    +: DATA1_BITS];
 
     always_ff @(posedge clk) begin
         if ( reset ) begin
@@ -114,18 +117,22 @@ module tb_main
     end
 
     // 期待値
-    int     exp_multiplicand, exp_multiplier;
+    int     exp_data0, exp_data1;
     always_comb begin
-        if ( s_signed ) begin
-            exp_multiplicand = int'(signed'(s_multiplicand));
-            exp_multiplier   = int'(signed'(s_multiplier))  ;
+        if ( s_signed0 ) begin
+            exp_data0 = int'(signed'(s_data0));
         end
         else begin
-            exp_multiplicand = int'({1'b0, s_multiplicand});
-            exp_multiplier   = int'({1'b0, s_multiplier})  ;
+            exp_data0 = int'({1'b0, s_data0});
+        end
+        if ( s_signed1 ) begin
+            exp_data1 = int'(signed'(s_data1));
+        end
+        else begin
+            exp_data1 = int'({1'b0, s_data1});
         end
     end
-    assign s_user = product_t'(exp_multiplicand * exp_multiplier);
+    assign s_user = product_t'(exp_data0 * exp_data1);
 
 
     // -----------------------------
@@ -138,8 +145,8 @@ module tb_main
     int     ok_count = 0;
     always_ff @(posedge clk) begin
         if ( !reset && cke && m_valid && m_ready ) begin
-            if ( m_product !== exp_product ) begin
-                $error("error! p=%h (exp:%h)", m_product, exp_product);
+            if ( m_data !== exp_product ) begin
+                $error("error! p=%h (exp:%h)", m_data, exp_product);
             end
             else begin
                 ok_count <= ok_count + 1;
