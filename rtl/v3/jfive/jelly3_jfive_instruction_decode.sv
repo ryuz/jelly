@@ -35,6 +35,8 @@ module jelly3_jfive_instruction_decode
             parameter   int     BUSY_RDS    = 4                                 ,
             parameter   bit     RAW_HAZARD  = 1'b1                              ,
             parameter   bit     WAW_HAZARD  = 1'b1                              ,
+            parameter   bit     ENABLE_MUL  = 0                                 ,
+            parameter   bit     ENABLE_DIV  = 0                                 ,
             parameter           DEVICE      = "RTL"                             ,
             parameter           SIMULATION  = "false"                           ,
             parameter           DEBUG       = "false"               
@@ -83,6 +85,8 @@ module jelly3_jfive_instruction_decode
             output  var logic                   m_slt               ,
             output  var logic                   m_logical           ,
             output  var logic                   m_shifter           ,
+            output  var logic                   m_mul               ,
+            output  var logic                   m_div               ,
             output  var logic                   m_load              ,
             output  var logic                   m_store             ,
             output  var logic                   m_branch            ,
@@ -102,6 +106,13 @@ module jelly3_jfive_instruction_decode
             output  var logic                   m_shifter_left      ,
             output  var logic                   m_shifter_imm_en    ,
             output  var shamt_t                 m_shifter_imm_val   ,
+
+            output  var logic                   m_mul_hi            ,
+            output  var logic                   m_mul_rs1_u         ,
+            output  var logic                   m_mul_rs2_u         ,
+
+            output  var logic                   m_div_rem           ,
+            output  var logic                   m_div_u             ,
 
             output  var logic   [2:0]           m_branch_mode       ,
             output  var pc_t                    m_branch_pc         ,
@@ -179,6 +190,14 @@ module jelly3_jfive_instruction_decode
     localparam  opcode_t    OPCODE_SRA      = 7'b0110011;
     localparam  opcode_t    OPCODE_OR       = 7'b0110011;
     localparam  opcode_t    OPCODE_AND      = 7'b0110011;
+    localparam  opcode_t    OPCODE_MUL      = 7'b0110011;
+    localparam  opcode_t    OPCODE_MULH     = 7'b0110011;
+    localparam  opcode_t    OPCODE_MULHSU   = 7'b0110011;
+    localparam  opcode_t    OPCODE_MULHU    = 7'b0110011;
+    localparam  opcode_t    OPCODE_DIV      = 7'b0110011;
+    localparam  opcode_t    OPCODE_DIVU     = 7'b0110011;
+    localparam  opcode_t    OPCODE_REM      = 7'b0110011;
+    localparam  opcode_t    OPCODE_REMU     = 7'b0110011;
 
     localparam  opcode_t    OPCODE_FENCE    = 7'b0001111;
     localparam  opcode_t    OPCODE_ECALL    = 7'b1110011;
@@ -202,30 +221,44 @@ module jelly3_jfive_instruction_decode
     localparam  funct3_t    FUNCT3_SB       = 3'b000;
     localparam  funct3_t    FUNCT3_SH       = 3'b001;
     localparam  funct3_t    FUNCT3_SW       = 3'b010;
-//  localparam  funct3_t    FUNCT3_ADDI     = 3'b000;
-//  localparam  funct3_t    FUNCT3_SLTI     = 3'b010;
-//  localparam  funct3_t    FUNCT3_SLTIU    = 3'b011;
-//  localparam  funct3_t    FUNCT3_XORI     = 3'b100;
-//  localparam  funct3_t    FUNCT3_ORI      = 3'b110;
-//  localparam  funct3_t    FUNCT3_ANDI     = 3'b111;
-//  localparam  funct3_t    FUNCT3_SLLI     = 3'b001;
-//  localparam  funct3_t    FUNCT3_SRLI     = 3'b101;
-//  localparam  funct3_t    FUNCT3_SRAI     = 3'b101;
+    localparam  funct3_t    FUNCT3_ADDI     = 3'b000;
+    localparam  funct3_t    FUNCT3_SLTI     = 3'b010;
+    localparam  funct3_t    FUNCT3_SLTIU    = 3'b011;
+    localparam  funct3_t    FUNCT3_XORI     = 3'b100;
+    localparam  funct3_t    FUNCT3_ORI      = 3'b110;
+    localparam  funct3_t    FUNCT3_ANDI     = 3'b111;
+    localparam  funct3_t    FUNCT3_SLLI     = 3'b001;
+    localparam  funct3_t    FUNCT3_SRLI     = 3'b101;
+    localparam  funct3_t    FUNCT3_SRAI     = 3'b101;
     localparam  funct3_t    FUNCT3_ADD      = 3'b000;
-//  localparam  funct3_t    FUNCT3_SUB      = 3'b000;
-//  localparam  funct3_t    FUNCT3_SLL      = 3'b001;
+    localparam  funct3_t    FUNCT3_SUB      = 3'b000;
+    localparam  funct3_t    FUNCT3_SLL      = 3'b001;
     localparam  funct3_t    FUNCT3_SL       = 3'b001;
     localparam  funct3_t    FUNCT3_SLT      = 3'b010;
     localparam  funct3_t    FUNCT3_SLTU     = 3'b011;
     localparam  funct3_t    FUNCT3_XOR      = 3'b100;
     localparam  funct3_t    FUNCT3_SR       = 3'b101;
-//  localparam  funct3_t    FUNCT3_SRL      = 3'b101;
-//  localparam  funct3_t    FUNCT3_SRA      = 3'b101;
+    localparam  funct3_t    FUNCT3_SRL      = 3'b101;
+    localparam  funct3_t    FUNCT3_SRA      = 3'b101;
     localparam  funct3_t    FUNCT3_OR       = 3'b110;
     localparam  funct3_t    FUNCT3_AND      = 3'b111;
-//  localparam  funct3_t    FUNCT3_FENCE    = 3'b000;
-//  localparam  funct3_t    FUNCT3_ECALL    = 3'b000;
-//  localparam  funct3_t    FUNCT3_EBREAK   = 3'b000;
+    localparam  funct3_t    FUNCT3_MUL      = 3'b000;
+    localparam  funct3_t    FUNCT3_MULH     = 3'b001;
+    localparam  funct3_t    FUNCT3_MULHSU   = 3'b010;
+    localparam  funct3_t    FUNCT3_MULHU    = 3'b011;
+    localparam  funct3_t    FUNCT3_DIV      = 3'b100;
+    localparam  funct3_t    FUNCT3_DIVU     = 3'b101;
+    localparam  funct3_t    FUNCT3_REM      = 3'b110;
+    localparam  funct3_t    FUNCT3_REMU     = 3'b111;
+    localparam  funct3_t    FUNCT3_FENCE    = 3'b000;
+    localparam  funct3_t    FUNCT3_ECALL    = 3'b000;
+    localparam  funct3_t    FUNCT3_EBREAK   = 3'b000;
+    localparam  funct3_t    FUNCT3_CSRRW    = 3'b001;
+    localparam  funct3_t    FUNCT3_CSRRS    = 3'b010;
+    localparam  funct3_t    FUNCT3_CSRRC    = 3'b011;
+    localparam  funct3_t    FUNCT3_CSRRWI   = 3'b101;
+    localparam  funct3_t    FUNCT3_CSRRSI   = 3'b110;
+    localparam  funct3_t    FUNCT3_CSRRCI   = 3'b111;
 
     // funct7
     localparam  funct7_t    FUNCT7_SLLI     = 7'b0000000;
@@ -241,6 +274,14 @@ module jelly3_jfive_instruction_decode
     localparam  funct7_t    FUNCT7_SRA      = 7'b0100000;
     localparam  funct7_t    FUNCT7_OR       = 7'b0000000;
     localparam  funct7_t    FUNCT7_AND      = 7'b0000000;
+    localparam  funct7_t    FUNCT7_MUL      = 7'b0000001;
+    localparam  funct7_t    FUNCT7_MULH     = 7'b0000001;
+    localparam  funct7_t    FUNCT7_MULHSU   = 7'b0000001;
+    localparam  funct7_t    FUNCT7_MULHU    = 7'b0000001;
+    localparam  funct7_t    FUNCT7_DIV      = 7'b0000001;
+    localparam  funct7_t    FUNCT7_DIVU     = 7'b0000001;
+    localparam  funct7_t    FUNCT7_REM      = 7'b0000001;
+    localparam  funct7_t    FUNCT7_REMU     = 7'b0000001;
 
 
     // -----------------------------------------
@@ -307,6 +348,8 @@ module jelly3_jfive_instruction_decode
     wire    ridx_t                  st1_rs2_idx = st1_instr[24:20] ;
     wire    funct3_t                st1_funct3  = st1_instr[14:12] ;
     wire    funct7_t                st1_funct7  = st1_instr[31:25] ;
+    wire    logic                   st1_mul_div = st1_alu && st1_opcode[5] && st1_funct7[0]
+                                                && ((ENABLE_MUL && !st1_funct3[2]) || (ENABLE_DIV && st1_funct3[2]));
 
     wire    logic   signed  [11:0]  st1_imm_i = st1_instr[31:20]                                                        ;
     wire    logic   signed  [11:0]  st1_imm_s = {st1_instr[31:25], st1_instr[11:7]}                                     ;
@@ -366,6 +409,7 @@ module jelly3_jfive_instruction_decode
     wire    ridx_t                  st2_rs2_idx = st2_instr[24:20] ;
     wire    funct3_t                st2_funct3  = st2_instr[14:12] ;
     wire    funct7_t                st2_funct7  = st2_instr[31:25] ;
+    wire    logic                   st2_mul_div = (st2_opcode[6:2] == OPCODE_ALU[6:2]) && st2_funct7[0];
 
     wire    logic   signed  [11:0]  st2_imm_i = st2_instr[31:20]                                                        ;
     wire    logic   signed  [11:0]  st2_imm_s = {st2_instr[31:25], st2_instr[11:7]}                                     ;
@@ -664,10 +708,10 @@ module jelly3_jfive_instruction_decode
         else if ( cke && s_ready ) begin
             // type
             st2_offset    <= st1_lui || st1_auipc || st1_jal || st1_jalr;
-            st2_adder     <= st1_alu && (st1_funct3 == FUNCT3_ADD);
-            st2_slt       <= st1_alu && (st1_funct3 == FUNCT3_SLT || st1_funct3 == FUNCT3_SLTU);
-            st2_logical   <= st1_alu && (st1_funct3 == FUNCT3_XOR || st1_funct3 == FUNCT3_OR  || st1_funct3 == FUNCT3_AND);
-            st2_shifter   <= st1_alu && (st1_funct3 == FUNCT3_SL  || st1_funct3 == FUNCT3_SR);
+            st2_adder     <= st1_alu && !st1_mul_div && (st1_funct3 == FUNCT3_ADD);
+            st2_slt       <= st1_alu && !st1_mul_div && (st1_funct3 == FUNCT3_SLT || st1_funct3 == FUNCT3_SLTU);
+            st2_logical   <= st1_alu && !st1_mul_div && (st1_funct3 == FUNCT3_XOR || st1_funct3 == FUNCT3_OR  || st1_funct3 == FUNCT3_AND);
+            st2_shifter   <= st1_alu && !st1_mul_div && (st1_funct3 == FUNCT3_SL  || st1_funct3 == FUNCT3_SR);
             st2_load      <= st1_opcode[6:2] == OPCODE_LOAD[6:2];
             st2_store     <= st1_opcode[6:2] == OPCODE_STORE[6:2];
             st2_branch    <= st1_jal || st1_jalr || st1_branch;
@@ -736,6 +780,8 @@ module jelly3_jfive_instruction_decode
     assign m_slt                = st2_slt                   ;
     assign m_logical            = st2_logical               ;
     assign m_shifter            = st2_shifter               ;
+    assign m_mul                = ENABLE_MUL && st2_mul_div && !st2_funct3[2];
+    assign m_div                = ENABLE_DIV && st2_mul_div &&  st2_funct3[2];
     assign m_load               = st2_load                  ;
     assign m_store              = st2_store                 ;
     assign m_branch             = st2_branch                ;
@@ -755,6 +801,13 @@ module jelly3_jfive_instruction_decode
     assign m_shifter_left       = st2_shifter_left          ;
     assign m_shifter_imm_en     = st2_shifter_imm_en        ;
     assign m_shifter_imm_val    = st2_shifter_imm_val       ;
+
+    assign m_mul_hi             = m_mul && (st2_funct3[1] || st2_funct3[0]);
+    assign m_mul_rs1_u          = m_mul && st2_funct3[1] && st2_funct3[0];
+    assign m_mul_rs2_u          = m_mul && st2_funct3[1];
+
+    assign m_div_rem            = m_div && st2_funct3[1];
+    assign m_div_u              = m_div && st2_funct3[0];
 
     assign m_branch_mode        = st2_branch_mode           ;
     assign m_branch_pc          = st2_branch_pc             ;
