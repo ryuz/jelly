@@ -7,6 +7,7 @@ cd "$script_dir"
 results_file="$script_dir/results_riscv_test.txt"
 printf 'RISC-V test results\n===================\n' > "$results_file"
 
+shopt -s nullglob
 hex_files=(../hex/*.hex)
 if ((${#hex_files[@]} == 0)); then
     echo "No .hex files found in ../hex" >&2
@@ -32,6 +33,8 @@ done
 
 printf '\n-------------------\nOK: %d  NG: %d  Total: %d\n' \
     "$passed_count" "${#failed_tests[@]}" "${#hex_files[@]}" >> "$results_file"
+printf '\n'
+cat "$results_file"
 
 if ((${#failed_tests[@]} > 0)); then
     printf '\nFailed tests (%d):\n' "${#failed_tests[@]}" >&2

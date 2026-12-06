@@ -146,7 +146,7 @@ module jelly3_integer_divider
             end
             else if ( fix ) begin
                 m_user      <= user;
-                m_quotient  <= quot_sign ? quotient_t'(-quot_abs) : quot_abs;
+                m_quotient  <= divisor == '0 ? '1 : (quot_sign ? quotient_t'(-quot_abs) : quot_abs);
                 m_remainder <= remainder_t'(rem_fix);
                 m_valid     <= 1'b1;
                 fix         <= 1'b0;
