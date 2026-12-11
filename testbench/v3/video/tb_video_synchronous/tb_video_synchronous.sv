@@ -134,7 +134,26 @@ module tb_video_synchronous();
                 .sync_time      (8              )
             );
     
-    assign axi4s_dst.tready = 1'b1;
+    always_ff @(posedge clk) begin
+        if ( reset ) begin
+            axi4s_dst.tready <= 1'b0;
+        end
+        else begin
+            axi4s_dst.tready <= ($random() % 100 != 0);
+        end
+    end
+
+    int     fp;
+    initial begin
+        fp = $fopen("output_log.txt", "w");
+    end
+    always_ff @(posedge clk) begin
+        if ( !reset ) begin
+            if ( axi4s_dst.tvalid && axi4s_dst.tready ) begin
+                $fwrite(fp, "tdata=%0h tuser=%0h tlast=%0h\n", axi4s_dst.tdata, axi4s_dst.tuser, axi4s_dst.tlast);
+            end
+        end
+    end
 
 endmodule
 
