@@ -22,8 +22,8 @@ module jelly3_video_synchronous
         (
             jelly3_axi4s_if.s       s_axi4s [N] ,
             jelly3_axi4s_if.m       m_axi4s     ,
-            wait_time_t             wait_time   ,
-            sync_time_t             sync_time    
+            input   var wait_time_t wait_time   ,
+            input   var sync_time_t sync_time    
         );
     
     localparam int  DATA_BITS = s_axi4s[0].DATA_BITS;
@@ -42,37 +42,33 @@ module jelly3_video_synchronous
         assign s_axi4s[i].tready = s_tready[i]  ;
     end
 
+    logic                       timeout         ;
     logic   [N-1:0]             locked          ;
     wait_time_t                 wait_counter    ;
     sync_time_t                 sync_counter    ;
     always_ff @(posedge m_axi4s.aclk) begin
         if ( ~m_axi4s.aresetn ) begin
+            timeout    <= 1'b0;
             locked       <= '0;
             wait_counter <= '0;
             sync_counter <= '0;
         end
-        else begin
+        else if ( m_axi4s.aclken && (!m_axi4s.tvalid || m_axi4s.tready) ) begin
             if ( |(s_tuser & s_tvalid) ) begin
-                // いずれかのフレームスタートが来たら
-                locked       <= '0;
+                // フレームスタート時はすべてそろうかタイムアウトまで待つ
                 sync_counter <= '0;
-                if ( &(s_tuser & s_tvalid) ) begin
-                    // すべてのフレームスタートが揃ったらロック
-                    locked <= '1;
-                end
-                else if ( wait_counter >= wait_time ) begin
-                    // 待機時間を超えたら来ているものだけでロック
-                    locked <= s_tuser & s_tvalid;
-                end
-                else begin
-                    // タイムアウトまで待つ
+                if ( !timeout ) begin
                     wait_counter <= wait_counter + 1;
+                    timeout      <= (wait_counter >= wait_time);
                 end
+                locked <= s_tuser & s_tvalid;
             end
             else begin
+                // フレームスタート以外ではデータが来ないレーンがいたら切り離す(デッドロック回避)
+                timeout      <= 1'b0;
                 wait_counter <= '0;
                 if ( (s_tvalid & locked) == locked ) begin
-                    // ロックしているものが揃っていれば進める
+                    // ロックしているものが揃っていれば続ける
                     sync_counter <= '0;
                 end
                 else if ( sync_counter >= sync_time ) begin
@@ -80,7 +76,8 @@ module jelly3_video_synchronous
                     sync_counter <= '0;
                     locked       <= s_tvalid & locked;
                 end
-                else begin
+                else if ( |s_tvalid ) begin
+                    // 不揃い時にカウンタを進める
                     sync_counter <= sync_counter + 1;
                 end
             end
@@ -89,17 +86,30 @@ module jelly3_video_synchronous
 
     always_comb begin
         s_tready = '0;
-        for ( int i = 0; i < N; i++ ) begin
-            if ( locked[i] ) begin
-                s_tready[i] = ((s_tvalid & locked) == locked) && (m_axi4s.tvalid && m_axi4s.tready);
+        if ( m_axi4s.tready ) begin
+            if ( |(s_tuser & s_tvalid) ) begin
+                // フレームスタート時は全てそろうかタイムアウトで成立
+                if ( &(s_tuser & s_tvalid) || timeout ) begin
+                    s_tready = '1;
+                end
             end
             else begin
-                // ロックしていない場合はフレーム先頭が来るまで無視してスルーする
-                s_tready[i] = ~s_tuser[i];
+                for ( int i = 0; i < N; i++ ) begin
+                    // フレームスタート以外の処理
+                    if ( locked[i] ) begin
+                        // ロックしているレーンは揃うまで待つ
+                        s_tready[i] = ((s_tvalid & locked) == locked);
+                    end
+                    else begin
+                        // ロックしていないレーンは無視してスルーする
+                        s_tready[i] = ~(s_tuser[i] & s_tvalid[i]);
+                    end
+                end
             end
         end
     end
 
+    // データ出力
     always_comb begin
         for ( int i = 0; i < N; i++ ) begin
             m_axi4s.tdata[i*DATA_BITS +: DATA_BITS] = locked[i] ? s_tdata[i] : '0;
@@ -114,8 +124,8 @@ module jelly3_video_synchronous
         m_axi4s.tvalid = 1'b0;
         if ( locked != 0 ) begin
             if ( |(s_tuser & s_tvalid) ) begin
-                // フレーム先頭なら locked が揃っているか確認
-                m_axi4s.tvalid = ((s_tuser & s_tvalid & locked) == locked);
+                // フレームスタートではすべてそろうかタイムアウトで成立
+                m_axi4s.tvalid = &(s_tuser & s_tvalid) || timeout;
             end
             else begin
                 // フレーム中は locked が揃っているか確認
