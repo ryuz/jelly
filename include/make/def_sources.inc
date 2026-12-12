@@ -707,7 +707,6 @@ JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/jfive/jelly3_jfive_phase_match.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/jfive/jelly3_jfive_program_counter.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/jfive/jelly3_jfive_register_file.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/jfive/jelly3_jfive_shifter.sv
-JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/jpeg_/jelly3_jpeg_encoder.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/library/jelly3_address_align_split.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/library/jelly3_address_generator.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/library/jelly3_address_generator_nd.sv
