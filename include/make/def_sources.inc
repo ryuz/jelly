@@ -780,6 +780,7 @@ JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/video/jelly3_video_format_regularize
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/video/jelly3_video_frame_histry_mem_core.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/video/jelly3_video_pattern_generator.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/video/jelly3_video_shrink.sv
+JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/video/jelly3_video_synchronous.sv
 
 
 JELLYVL_SV_SOURCES  = $(JELLY_TOP_DIR)/rtl/jellyvl/sv/src/library/jellyvl_data_delay.sv
