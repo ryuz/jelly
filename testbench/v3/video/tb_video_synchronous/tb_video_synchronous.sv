@@ -104,7 +104,7 @@ module tb_video_synchronous();
     end
 
     assign enable[0] = (cycle > 1000);
-    assign enable[1] = (out_f[0] > 1);
+    assign enable[1] = (out_f[0] > 1) && (cycle < 8000);
 
 
     jelly3_axi4s_if
