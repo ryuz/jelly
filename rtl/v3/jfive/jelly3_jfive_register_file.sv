@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 //  Jelly  -- The platform for real-time computing
 //
-//                                 Copyright (C) 2008-2024 by Ryuji Fuchikami
+//                                 Copyright (C) 2008-2026 by Ryuji Fuchikami
 //                                 https://github.com/ryuz/jelly.git
 // ---------------------------------------------------------------------------
 
@@ -19,7 +19,7 @@ module jelly3_jfive_register_file
             parameter   type    addr_t      = logic [ADDR_BITS-1:0] ,
             parameter   int     DATA_BITS   = 32                    ,
             parameter   type    data_t      = logic [DATA_BITS-1:0] ,
-            parameter   int     REGISTERS   = (1 << ADDR_BITS)      , 
+            parameter   int     REGISTERS   = (1 << ADDR_BITS)      ,
             parameter   bit     ZERO_REG    = 1'b0                  ,
             parameter           RAM_TYPE    = "distributed"         ,
             parameter           DEVICE      = "RTL"                 ,
@@ -27,30 +27,32 @@ module jelly3_jfive_register_file
             parameter           DEBUG       = "false"               
         )
         (
-            input   var logic                       reset,
-            input   var logic                       clk,
-            input   var logic                       cke,
+            input   var logic                       reset   ,
+            input   var logic                       clk     ,
+            input   var logic                       cke     ,
 
             // write port
-            input   var logic                       wr_en,
-            input   var addr_t                      wr_addr,
-            input   var data_t                      wr_din,
+            input   var logic                       wr_en   ,
+            input   var addr_t                      wr_addr ,
+            input   var data_t                      wr_din  ,
 
             // read port
-            input   var addr_t  [READ_PORTS-1:0]    rd_addr,
-            output  var data_t  [READ_PORTS-1:0]    rd_dout
+            input   var addr_t  [READ_PORTS-1:0]    rd_addr ,
+            output  var data_t  [READ_PORTS-1:0]    rd_dout 
         );
     
     generate
     for ( genvar i = 0; i < READ_PORTS; i++ ) begin
-        jelly2_ram_async_dualport
+        jelly3_ram_async_dualport
                 #(
-                    .ADDR_WIDTH     ($bits(addr_t)  ),
-                    .DATA_WIDTH     ($bits(data_t)  ),
+                    .ADDR_BITS      ($bits(addr_t)  ),
+                    .DATA_BITS      ($bits(data_t)  ),
                     .RAM_TYPE       (RAM_TYPE       ),
-                    .MEM_SIZE       (REGISTERS      ),
+                    .MEM_DEPTH      (REGISTERS      ),
                     .FILLMEM        (1'b1           ),
-                    .FILLMEM_DATA   ('0             )
+                    .DEVICE         (DEVICE         ),
+                    .SIMULATION     (SIMULATION     ),
+                    .DEBUG          (DEBUG          )
                 )
             u_ram_async_dualport
                 (
