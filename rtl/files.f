@@ -829,7 +829,10 @@ rtl/v3/model/jelly3_model_img_m.sv
 rtl/v3/peripheral/jelly3_gpio.sv
 rtl/v3/peripheral/jelly3_i2c.sv
 rtl/v3/peripheral/jelly3_system_control.sv
+rtl/v3/peripheral/jelly3_uart_core.sv
+rtl/v3/peripheral/jelly3_uart_rx.sv
 rtl/v3/peripheral/jelly3_uart.sv
+rtl/v3/peripheral/jelly3_uart_tx.sv
 rtl/v3/primitive/jelly3_async_latch.sv
 rtl/v3/primitive/jelly3_carry_chain.sv
 rtl/v3/primitive/jelly3_cdc_array_single.sv

@@ -51,8 +51,7 @@ module jelly2_ram_dualport
             output  var logic   [WE_WIDTH*WORD_WIDTH-1:0]   port1_dout
         );
     
-    // verilator lint_off MULTIDRIVEN
-    
+    // verilator lint_off MULTIDRIVEN    
     // memory
     (* ram_style = RAM_TYPE *)
     logic   [WE_WIDTH*WORD_WIDTH-1:0]   mem [0:MEM_SIZE-1];

@@ -41,7 +41,6 @@ module jelly3_uart
     
     // FIFO size
     localparam  TX_FIFO_SIZE = (1 << TX_FIFO_PTR_BITS);
-    localparam  RX_FIFO_SIZE = (1 << RX_FIFO_PTR_BITS);
     
     // register address
     parameter   type        regadr_t = logic [1:0];
@@ -50,6 +49,14 @@ module jelly3_uart
     localparam  regadr_t    REGADR_RX      = 2'b00;
     localparam  regadr_t    REGADR_STATUS  = 2'b01;
     localparam  regadr_t    REGADR_DIVIDER = 2'b10;
+
+    // STATUS register
+    //   bit0 : RO   rx_valid        受信データあり
+    //   bit1 : RO   tx_ready        送信データ書き込み可能
+    //   bit2 : RW1C rx_frame_error  ストップビット異常 (1 書き込みでクリア)
+    //   bit3 : RW1C rx_overrun      受信FIFO溢れ       (1 書き込みでクリア)
+    localparam  int         STATUS_BIT_FRAME_ERROR = 2;
+    localparam  int         STATUS_BIT_OVERRUN     = 3;
 
     localparam type axi4l_data_t = logic [s_axi4l.DATA_BITS-1:0];
 
@@ -69,47 +76,54 @@ module jelly3_uart
     logic                           rx_valid;
     logic                           rx_ready;
     
-    logic   [TX_FIFO_PTR_BITS:0]    tx_fifo_free_count;
-    logic   [RX_FIFO_PTR_BITS:0]    rx_fifo_data_count;
-    
+    logic   [TX_FIFO_PTR_BITS:0]    tx_fifo_free_size;
 
+    // エラー通知(1cycle パルス)
+    logic                           rx_frame_error  ;
+    logic                           rx_overrun      ;
 
-    jelly2_uart_core
+    jelly3_uart_core
             #(
-                .ASYNC              (ASYNC                  ),
-                .TX_FIFO_PTR_WIDTH  (TX_FIFO_PTR_BITS       ),
-                .RX_FIFO_PTR_WIDTH  (RX_FIFO_PTR_BITS       ),
-                .RAM_TYPE           (RAM_TYPE               ),
-                .DIVIDER_WIDTH      ($bits(divider_t)       ),
-                .SIMULATION         (SIMULATION == "true"   ),
-                .DEBUG              (DEBUG == "true"        )
+                .ASYNC              (ASYNC              ),
+                .TX_FIFO_PTR_BITS   (TX_FIFO_PTR_BITS   ),
+                .RX_FIFO_PTR_BITS   (RX_FIFO_PTR_BITS   ),
+                .RAM_TYPE           (RAM_TYPE           ),
+                .DIVIDER_BITS       ($bits(divider_t)   ),
+                .divider_t          (divider_t          ),
+                .DEVICE             (DEVICE             ),
+                .SIMULATION         (SIMULATION         ),
+                .DEBUG              (DEBUG              )
             )
         u_uart_core
             (
-                .uart_reset         (uart_reset             ),
-                .uart_clk           (uart_clk               ),
-                .uart_tx            (uart_tx                ),
-                .uart_rx            (uart_rx                ),
-                .divider            (divider                ),
+                .uart_reset         (uart_reset         ),
+                .uart_clk           (uart_clk           ),
+                .uart_tx            (uart_tx            ),
+                .uart_rx            (uart_rx            ),
 
-                .reset              (~s_axi4l.aresetn       ),
-                .clk                (s_axi4l.aclk           ),
+                .reset              (~s_axi4l.aresetn   ),
+                .clk                (s_axi4l.aclk       ),
 
-                .tx_data            (tx_data                ),
-                .tx_valid           (tx_valid               ),
-                .tx_ready           (tx_ready               ),
-                
-                .rx_data            (rx_data                ),
-                .rx_valid           (rx_valid               ),
-                .rx_ready           (rx_ready               ),
-                
-                .tx_fifo_free_count (tx_fifo_free_count     ),
-                .rx_fifo_data_count (rx_fifo_data_count     )
+                .divider            (divider            ),
+
+                .tx_data            (tx_data            ),
+                .tx_valid           (tx_valid           ),
+                .tx_ready           (tx_ready           ),
+
+                .rx_data            (rx_data            ),
+                .rx_valid           (rx_valid           ),
+                .rx_ready           (rx_ready           ),
+
+                .tx_fifo_free_size  (tx_fifo_free_size  ),
+                .rx_fifo_data_size  (                   ),
+
+                .rx_frame_error     (rx_frame_error     ),
+                .rx_overrun         (rx_overrun         )
             );
     
     
     // irq
-    assign irq_tx = (tx_fifo_free_count >= TX_FIFO_SIZE);
+    assign irq_tx = (tx_fifo_free_size >= TX_FIFO_SIZE);
     assign irq_rx = rx_valid;
     
     
@@ -161,11 +175,37 @@ module jelly3_uart
         end
     end
 
+    // error status
+    logic   status_write        ;
+    logic   status_frame_error  ;
+    logic   status_overrun      ;
+    assign status_write = s_axi4l.aclken
+                            && s_axi4l.awvalid && s_axi4l.awready
+                            && s_axi4l.wvalid && s_axi4l.wready
+                            && (regadr_write == REGADR_STATUS)
+                            && s_axi4l.wstrb[0];
+
+    always_ff @(posedge s_axi4l.aclk) begin
+        if ( ~s_axi4l.aresetn ) begin
+            status_frame_error <= 1'b0;
+            status_overrun     <= 1'b0;
+        end
+        else begin
+            if ( status_write ) begin
+                if ( s_axi4l.wdata[STATUS_BIT_FRAME_ERROR] ) status_frame_error <= 1'b0;
+                if ( s_axi4l.wdata[STATUS_BIT_OVERRUN]     ) status_overrun     <= 1'b0;
+            end
+            // エラー発生は aclken に依らず取り込み、クリアと同時の場合はセットを優先
+            if ( rx_frame_error ) status_frame_error <= 1'b1;
+            if ( rx_overrun     ) status_overrun     <= 1'b1;
+        end
+    end
+
     always_ff @(posedge s_axi4l.aclk ) begin
         if ( ~s_axi4l.aresetn ) begin
             s_axi4l.bvalid <= 0;
         end
-        else begin
+        else if ( s_axi4l.aclken ) begin
             if ( s_axi4l.bready ) begin
                 s_axi4l.bvalid <= 0;
             end
@@ -191,13 +231,15 @@ module jelly3_uart
 
     // read
     always_ff @(posedge s_axi4l.aclk ) begin
-        if ( s_axi4l.arvalid && s_axi4l.arready ) begin
-            case ( regadr_read )
-            REGADR_RX       : s_axi4l.rdata <= axi4l_data_t'(rx_data                );
-            REGADR_STATUS   : s_axi4l.rdata <= axi4l_data_t'({tx_status, rx_valid}   );
-            REGADR_DIVIDER  : s_axi4l.rdata <= axi4l_data_t'(divider                );
-            default:          s_axi4l.rdata <= '0;
-            endcase
+        if ( s_axi4l.aclken ) begin
+            if ( s_axi4l.arvalid && s_axi4l.arready ) begin
+                case ( regadr_read )
+                REGADR_RX       : s_axi4l.rdata <= axi4l_data_t'(rx_data                );
+                REGADR_STATUS   : s_axi4l.rdata <= axi4l_data_t'({status_overrun, status_frame_error, tx_status, rx_valid});
+                REGADR_DIVIDER  : s_axi4l.rdata <= axi4l_data_t'(divider                );
+                default:          s_axi4l.rdata <= '0;
+                endcase
+            end
         end
     end
 
@@ -205,7 +247,7 @@ module jelly3_uart
         if ( ~s_axi4l.aresetn ) begin
             s_axi4l.rvalid <= 1'b0;
         end
-        else begin
+        else if ( s_axi4l.aclken ) begin
             if ( s_axi4l.rready ) begin
                 s_axi4l.rvalid <= 1'b0;
             end
