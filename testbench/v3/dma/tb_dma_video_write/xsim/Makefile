@@ -14,7 +14,8 @@ VLOGFLAGS += $(addprefix --sourcelibdir ,$(SIM_LIB_DIRS))
 
 ELABFLAGS  = -debug wave
 
-SRCS = ../$(TOP_MODULE).sv
+SRCS  = ../$(TOP_MODULE).sv
+SRCS += $(JELLY_TOP_DIR)/testbench/v2/bus/common/tb_axi4_wslave_checker.sv
 
 
 # rulres
