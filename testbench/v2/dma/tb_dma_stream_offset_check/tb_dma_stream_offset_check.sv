@@ -5,10 +5,23 @@
 //
 //  各テストで oneshot を 1 回実行し、最初に発行された AW/AR のアドレスを
 //  期待値と比較する。
+//  あわせてフレーム完了で IRQ_STATUS が立ち, out_irq が出ることも検査する。
+//  (CHECK_IRQ=0 で無効)
+//
+//  JELLY_V1 を define すると v1 の jelly_dma_stream_write/read を検査する。
 // ---------------------------------------------------------------------------
 
 `timescale 1ns / 1ps
 `default_nettype none
+
+
+`ifdef JELLY_V1
+`define DUT_DMA_STREAM_WRITE    jelly_dma_stream_write
+`define DUT_DMA_STREAM_READ     jelly_dma_stream_read
+`else
+`define DUT_DMA_STREAM_WRITE    jelly2_dma_stream_write
+`define DUT_DMA_STREAM_READ     jelly2_dma_stream_read
+`endif
 
 
 module tb_dma_stream_offset_check
@@ -21,6 +34,7 @@ module tb_dma_stream_offset_check
             parameter   int     B_BUSY_RATE    = 30,
             parameter   int     R_BUSY_RATE    = 30,
             parameter   int     SEED           = 1,
+            parameter   bit     CHECK_IRQ      = 1,
             parameter   int     TIMEOUT        = 1000000
         );
 
@@ -40,6 +54,9 @@ module tb_dma_stream_offset_check
     // register address
     localparam  bit [WB_ADR_WIDTH-1:0]  ADR_CTL_CONTROL   = 'h04;
     localparam  bit [WB_ADR_WIDTH-1:0]  ADR_CTL_STATUS    = 'h05;
+    localparam  bit [WB_ADR_WIDTH-1:0]  ADR_IRQ_ENABLE    = 'h08;
+    localparam  bit [WB_ADR_WIDTH-1:0]  ADR_IRQ_STATUS    = 'h09;
+    localparam  bit [WB_ADR_WIDTH-1:0]  ADR_IRQ_CLR       = 'h0a;
     localparam  bit [WB_ADR_WIDTH-1:0]  ADR_PARAM_ADDR    = 'h10;
     localparam  bit [WB_ADR_WIDTH-1:0]  ADR_PARAM_OFFSET  = 'h18;
     localparam  bit [WB_ADR_WIDTH-1:0]  ADR_PARAM_LEN_MAX = 'h1c;
@@ -124,6 +141,7 @@ module tb_dma_stream_offset_check
     logic   [WB_SEL_WIDTH-1:0]      wwb_sel = '1;
     logic                           wwb_stb = 1'b0;
     logic                           wwb_ack;
+    logic   [0:0]                   dmaw_irq;
 
     logic   [DATA_WIDTH-1:0]        s_wdata;
     logic                           s_wready;
@@ -154,7 +172,7 @@ module tb_dma_stream_offset_check
         end
     end
 
-    jelly2_dma_stream_write
+    `DUT_DMA_STREAM_WRITE
             #(
                 .N                      (N),
                 .WB_ASYNC               (ASYNC),
@@ -184,7 +202,7 @@ module tb_dma_stream_offset_check
                 .s_wb_sel_i             (wwb_sel),
                 .s_wb_stb_i             (wwb_stb),
                 .s_wb_ack_o             (wwb_ack),
-                .out_irq                (),
+                .out_irq                (dmaw_irq),
 
                 .buffer_request         (dmaw_buffer_request),
                 .buffer_release         (dmaw_buffer_release),
@@ -271,6 +289,7 @@ module tb_dma_stream_offset_check
     logic   [WB_SEL_WIDTH-1:0]      rwb_sel = '1;
     logic                           rwb_stb = 1'b0;
     logic                           rwb_ack;
+    logic   [0:0]                   dmar_irq;
 
     logic   [AXI4_ID_WIDTH-1:0]     m_axi4_arid;
     logic   [AXI4_ADDR_WIDTH-1:0]   m_axi4_araddr;
@@ -286,7 +305,7 @@ module tb_dma_stream_offset_check
     logic                           m_axi4_rvalid;
     logic                           m_axi4_rready;
 
-    jelly2_dma_stream_read
+    `DUT_DMA_STREAM_READ
             #(
                 .N                      (N),
                 .WB_ASYNC               (ASYNC),
@@ -315,7 +334,7 @@ module tb_dma_stream_offset_check
                 .s_wb_sel_i             (rwb_sel),
                 .s_wb_stb_i             (rwb_stb),
                 .s_wb_ack_o             (rwb_ack),
-                .out_irq                (),
+                .out_irq                (dmar_irq),
 
                 .buffer_request         (dmar_buffer_request),
                 .buffer_release         (dmar_buffer_release),
@@ -486,6 +505,10 @@ module tb_dma_stream_offset_check
         logic   [AXI4_ADDR_WIDTH-1:0]   got;
         int                             t;
 
+        // IRQ クリア
+        wb_write(is_read_dma, ADR_IRQ_CLR, 1);
+        check_irq(is_read_dma, {name, " irq-clear"}, 1'b0);
+
         if ( is_read_dma ) r_capture = 1'b1; else w_capture = 1'b1;
         wb_write(is_read_dma, ADR_CTL_CONTROL, WB_DAT_WIDTH'(ctl));
 
@@ -519,14 +542,29 @@ module tb_dma_stream_offset_check
             else begin
                 $display("[OK]    %s %s: first addr = 0x%08h", dma_name(is_read_dma), name, got);
             end
+            check_irq(is_read_dma, {name, " irq-done "}, 1'b1);
         end
 
         if ( is_read_dma ) r_capture = 1'b0; else w_capture = 1'b0;
         repeat (4) @(posedge wb_clk);
     endtask
 
+    task automatic check_irq(input bit is_read_dma, input string name, input logic exp);
+        logic   [WB_DAT_WIDTH-1:0]  rdata;
+        logic                       irq;
+        if ( !CHECK_IRQ ) return;
+        wb_read(is_read_dma, ADR_IRQ_STATUS, rdata);
+        irq = is_read_dma ? dmar_irq[0] : dmaw_irq[0];
+        if ( rdata[0] !== exp || irq !== exp ) begin
+            $display("[ERROR] %s %s: irq_status=%b out_irq=%b (expected %b)", dma_name(is_read_dma), name, rdata[0], irq, exp);
+            error_count++;
+        end
+    endtask
+
     task automatic run_tests(input bit is_read_dma);
         int buf_idx;
+
+        wb_write(is_read_dma, ADR_IRQ_ENABLE, 1);
 
         // 1 フレーム = 64 word x 4 line
         wb_write(is_read_dma, ADR_PARAM_LEN_MAX, 15);

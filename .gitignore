@@ -206,6 +206,7 @@ axi4_mem*.txt
 *_trace*.txt
 
 *_/
+obj_*/
 obj_dir/
 obj_cov/
 logs/

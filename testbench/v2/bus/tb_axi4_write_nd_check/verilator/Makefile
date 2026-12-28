@@ -19,7 +19,7 @@ SRCS += ../../common/tb_axi4_wslave_checker.sv
 
 
 # test scenarios (name : verilator -G options)
-SCENARIOS = async sync wsync_basync bready_full nodetect unaligned0
+SCENARIOS = async sync wsync_basync bready_full nodetect unaligned0 v1_async v1_sync v1_wsync_basync
 
 G_async         =
 G_sync          = -GAWASYNC=0 -GWASYNC=0 -GBASYNC=0
@@ -27,6 +27,11 @@ G_wsync_basync  = -GWASYNC=0 -GBASYNC=1
 G_bready_full   = -GB_READY_RATE=100
 G_nodetect      = -GWDETECTOR_ENABLE=0
 G_unaligned0    = -GALLOW_UNALIGNED=0
+
+# v1 (jelly_axi4_write_nd)
+G_v1_async         = -DJELLY_V1 $(G_async)
+G_v1_sync          = -DJELLY_V1 $(G_sync)
+G_v1_wsync_basync  = -DJELLY_V1 $(G_wsync_basync)
 
 
 # 追加オプション (例: make run_async GEXTRA=-GSEED=2 TAG=_s2)

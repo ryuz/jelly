@@ -19,11 +19,15 @@ SRCS += $(JELLY_TOP_DIR)/testbench/v2/bus/common/tb_axi4_wslave_checker.sv
 
 
 # test scenarios (name : verilator -G options)
-SCENARIOS = async sync nobusy
+SCENARIOS = async sync nobusy v1_async v1_sync
 
 G_async  =
 G_sync   = -GASYNC=0
 G_nobusy = -GAW_BUSY_RATE=0 -GW_BUSY_RATE=0 -GB_BUSY_RATE=0 -GR_BUSY_RATE=0
+
+# v1 (jelly_dma_stream_write/read) : IRQ は対象外
+G_v1_async = -DJELLY_V1 -GCHECK_IRQ=0
+G_v1_sync  = -DJELLY_V1 -GCHECK_IRQ=0 -GASYNC=0
 
 
 # 追加オプション (例: make run_async GEXTRA=-GSEED=2 TAG=_s2)

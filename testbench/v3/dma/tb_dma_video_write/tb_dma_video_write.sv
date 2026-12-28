@@ -9,6 +9,7 @@
 //   test3 : 連続モードで数フレーム取り込んだ後に停止
 //   test4a: auto_addr (buffer_request/buffer_addr) で oneshot
 //   test4b: auto_addr と同時に offset を変更 (TEST_OFFSET_UPDATE=1 時のみ)
+//   test5 : フレーム完了で IRQ_STATUS が立ち, out_irq は IRQ_ENABLE でマスクされる
 //
 //   結果は PASS / FAIL を表示し, FAIL 時は $fatal で終了する
 // ---------------------------------------------------------------------------
@@ -288,6 +289,9 @@ module tb_dma_video_write();
     localparam  int REG_CTL_CONTROL     = 'h04;
     localparam  int REG_CTL_STATUS      = 'h05;
     localparam  int REG_CTL_INDEX       = 'h07;
+    localparam  int REG_IRQ_ENABLE      = 'h08;
+    localparam  int REG_IRQ_STATUS      = 'h09;
+    localparam  int REG_IRQ_CLR         = 'h0a;
     localparam  int REG_PARAM_AWADDR    = 'h10;
     localparam  int REG_PARAM_AWOFFSET  = 'h18;
     localparam  int REG_PARAM_AWLEN_MAX = 'h1c;
@@ -403,6 +407,15 @@ module tb_dma_video_write();
                 finish_test();
             end
         end while ( status[0] != 1'b1 );
+    endtask
+
+    task automatic check_irq(string name, logic exp_status, logic exp_irq);
+        axi4l_data_t    status;
+        reg_read(REG_IRQ_STATUS, status);
+        if ( status[0] !== exp_status || out_irq !== exp_irq ) begin
+            $display("[ERROR] %s : irq_status=%b out_irq=%b (expected %b %b)", name, status[0], out_irq, exp_status, exp_irq);
+            error_count++;
+        end
     endtask
 
     task automatic finish_test();
@@ -535,6 +548,37 @@ module tb_dma_video_write();
             wait_idle("test4b", TIMEOUT_US);
             void'(check_frame("test4b", BUFFER_ADDR + 32'h0100, LINE_STEP, -1));
             check_mem_size("test4b", 1);
+        end
+
+        // ---- test5 : frame end IRQ
+        $display("==== test5 : irq");
+        begin
+            // IRQ_ENABLE=0 : status は立つが out_irq は出ない
+            u_slave.mem.delete();
+            reg_write(REG_IRQ_ENABLE, 0);
+            reg_write(REG_IRQ_CLR,    1);
+            reg_write(REG_PARAM_AWADDR,   32'h0010_0000);
+            reg_write(REG_PARAM_AWOFFSET, 0);
+            reg_write(REG_PARAM_F_SIZE,   0);
+            check_irq("test5-0 before", 1'b0, 1'b0);
+            reg_write(REG_CTL_CONTROL,    4'b0111);     // oneshot + update + enable
+            wait_busy("test5-0");
+            check_irq("test5-0 busy  ", 1'b0, 1'b0);
+            wait_idle("test5-0", TIMEOUT_US);
+            check_irq("test5-0 done  ", 1'b1, 1'b0);
+            void'(check_frame("test5-0", 32'h0010_0000, LINE_STEP, -1));
+
+            // IRQ_ENABLE=1 : out_irq が出る
+            reg_write(REG_IRQ_ENABLE, 1);
+            check_irq("test5-1 enable", 1'b1, 1'b1);
+            reg_write(REG_IRQ_CLR,    1);
+            check_irq("test5-1 clear ", 1'b0, 1'b0);
+            reg_write(REG_CTL_CONTROL,    4'b0111);
+            wait_busy("test5-1");
+            wait_idle("test5-1", TIMEOUT_US);
+            check_irq("test5-1 done  ", 1'b1, 1'b1);
+            reg_write(REG_IRQ_CLR,    1);
+            check_irq("test5-1 clear ", 1'b0, 1'b0);
         end
 
         #10000;

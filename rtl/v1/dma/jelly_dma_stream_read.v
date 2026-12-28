@@ -477,7 +477,7 @@ module jelly_dma_stream_read
                 end
                 
                 if ( buffer_request ) begin
-                    reg_araddr           <= buffer_addr + reg_shadow_aroffset;
+                    reg_araddr           <= buffer_addr + (reg_ctl_control[1] ? reg_param_aroffset : reg_shadow_aroffset);
                     reg_shadow_araddr    <= buffer_addr;
                 end
                 

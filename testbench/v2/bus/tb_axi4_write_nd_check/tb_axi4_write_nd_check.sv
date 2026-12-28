@@ -1,5 +1,6 @@
 // ---------------------------------------------------------------------------
-//  jelly2_axi4_write_nd self-checking testbench (N=3)
+//  jelly2_axi4_write_nd self-checking testbench
+//  (JELLY_V1 を define すると v1 の jelly_axi4_write_nd を検査する) (N=3)
 //
 //   - ランダムな 3次元コマンド(ライン長/ライン数/フレーム数/ステップ)を発行し
 //     メモリ内容, B 応答の数と first/last フラグを期待値と比較する
@@ -8,6 +9,13 @@
 
 `timescale 1ns / 1ps
 `default_nettype none
+
+
+`ifdef JELLY_V1
+`define DUT_AXI4_WRITE_ND    jelly_axi4_write_nd
+`else
+`define DUT_AXI4_WRITE_ND    jelly2_axi4_write_nd
+`endif
 
 
 module tb_axi4_write_nd_check();
@@ -150,7 +158,7 @@ module tb_axi4_write_nd_check();
     logic                               m_axi4_bvalid;
     logic                               m_axi4_bready;
 
-    jelly2_axi4_write_nd
+    `DUT_AXI4_WRITE_ND
             #(
                 .N                  (N                  ),
                 .AWASYNC            (AWASYNC            ),

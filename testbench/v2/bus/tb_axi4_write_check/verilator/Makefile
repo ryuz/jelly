@@ -19,7 +19,7 @@ SRCS += ../../common/tb_axi4_wslave_checker.sv
 
 
 # test scenarios (name : verilator -G options)
-SCENARIOS = async sync bready_full bfifo_small unaligned0 bypass_align
+SCENARIOS = async sync bready_full bfifo_small unaligned0 bypass_align v1_async v1_sync v1_bfifo_small
 
 G_async        =
 G_sync         = -GAWASYNC=0 -GWASYNC=0 -GBASYNC=0
@@ -27,6 +27,11 @@ G_bready_full  = -GB_READY_RATE=100
 G_bfifo_small  = -GB_READY_RATE=100 -GB_PERIOD=40.0 -GBFIFO_PTR_WIDTH=1 -GCMD_LEN_MAX=3 -GM_B_BUSY_RATE=0 -GM_B_DELAY_MAX=0
 G_unaligned0   = -GALLOW_UNALIGNED=0
 G_bypass_align = -GBYPASS_ALIGN=1 -GCMD_LEN_MAX=63
+
+# v1 (jelly_axi4_write)
+G_v1_async         = -DJELLY_V1 $(G_async)
+G_v1_sync          = -DJELLY_V1 $(G_sync)
+G_v1_bfifo_small   = -DJELLY_V1 $(G_bfifo_small)
 
 
 # 追加オプション (例: make run_async GEXTRA=-GSEED=2 TAG=_s2)

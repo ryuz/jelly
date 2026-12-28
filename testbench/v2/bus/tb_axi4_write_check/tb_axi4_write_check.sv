@@ -1,5 +1,6 @@
 // ---------------------------------------------------------------------------
 //  jelly2_axi4_write self-checking testbench
+//  (JELLY_V1 を define すると v1 の jelly_axi4_write を検査する)
 //
 //   - ランダムなコマンド/データ/ハンドシェイクで書き込みを行い
 //     メモリ内容と B 応答数を期待値と比較する
@@ -8,6 +9,13 @@
 
 `timescale 1ns / 1ps
 `default_nettype none
+
+
+`ifdef JELLY_V1
+`define DUT_AXI4_WRITE    jelly_axi4_write
+`else
+`define DUT_AXI4_WRITE    jelly2_axi4_write
+`endif
 
 
 module tb_axi4_write_check();
@@ -142,7 +150,7 @@ module tb_axi4_write_check();
     logic                           m_axi4_bvalid;
     logic                           m_axi4_bready;
 
-    jelly2_axi4_write
+    `DUT_AXI4_WRITE
             #(
                 .AWASYNC            (AWASYNC            ),
                 .WASYNC             (WASYNC             ),
