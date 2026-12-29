@@ -43,10 +43,11 @@ module tb_dma_video_write();
     parameter   int     SEED            = 1;
     parameter   bit     TEST_OFFSET_UPDATE = 0;    // レビュー指摘 #4 の再現テストを行う
     parameter   int     TIMEOUT_US      = 2000;
+    parameter   int     AXI4_DATA_BITS  = 128;
+    parameter   int     AXI4_ALIGN      = 12;      // 2^AXI4_ALIGN バイト境界
 
     localparam  int     ADDR_BITS       = 32;
     localparam  int     AXI4L_DATA_BITS = 64;
-    localparam  int     AXI4_DATA_BITS  = 128;
     localparam  int     PIXEL_BYTES     = 4;
 
 
@@ -148,6 +149,7 @@ module tb_dma_video_write();
                 .INIT_DETECT_FIRST      (3'b010             ),
                 .INIT_DETECT_LAST       (3'b001             ),
                 .INIT_PADDING_EN        (1'b1               ),
+                .AXI4_ALIGN             (AXI4_ALIGN         ),
                 .ALLOW_UNALIGNED        (1                  )
             )
         u_dma_video_write
@@ -174,7 +176,7 @@ module tb_dma_video_write();
                 .DATA_SIZE      ($clog2(AXI4_DATA_BITS/8)   ),
                 .DATA_WIDTH     (AXI4_DATA_BITS             ),
                 .LEN_WIDTH      (axi4.LEN_BITS              ),
-                .ALIGN          (12                         ),
+                .ALIGN          (AXI4_ALIGN                 ),
                 .AW_BUSY_RATE   (M_AW_BUSY_RATE             ),
                 .W_BUSY_RATE    (M_W_BUSY_RATE              ),
                 .B_BUSY_RATE    (M_B_BUSY_RATE              ),

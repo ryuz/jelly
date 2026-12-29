@@ -47,7 +47,7 @@ module jelly3_address_align_split
             input   var logic       m_ready 
         );
     
-    localparam  UNIT_ALIGN = ALIGN - UNIT_SIZE;
+    localparam  int     UNIT_ALIGN = ALIGN - UNIT_SIZE;   // 境界内のユニット数の log2 (0 以上であること)
     
     
     generate
@@ -118,62 +118,88 @@ module jelly3_address_align_split
         //  Core
         // ---------------------------------
         
-        logic   [UNIT_ALIGN:0]      align_addr;
-        logic   [UNIT_ALIGN:0]      unit_addr;
-        logic   [UNIT_ALIGN:0]      end_addr;
-        logic                       align_over;
+        // 境界(2^ALIGN)を跨がなくなるまで繰り返し分割する
+        // (1 サイクルに 1 コマンド出力. 分割中は入力を止める)
         
-        assign align_addr = (1 << UNIT_ALIGN);
-        assign unit_addr  = (UNIT_ALIGN+1)'(ff_s_addr[ALIGN-1:UNIT_SIZE]);
-        assign end_addr   = (UNIT_ALIGN+1)'(({1'b0, unit_addr}) + (UNIT_ALIGN+1)'(ff_s_len) + (UNIT_ALIGN+1)'(LEN_OFFSET) - (UNIT_ALIGN+1)'(1));
-        assign align_over = ff_s_valid && end_addr[UNIT_ALIGN];
+        localparam  int     CNT_BITS = (LEN_BITS > UNIT_ALIGN ? LEN_BITS : UNIT_ALIGN) + 1;
+        localparam  type    cnt_t    = logic [CNT_BITS-1:0];
         
-        logic                       reg_split;
+        // 分割途中の残り
+        logic                       rem_busy;
+        addr_t                      rem_addr;
+        cnt_t                       rem_cnt;    // 残りユニット数
+        logic                       rem_last;
+        user_t                      rem_user;
+        
+        // 今回処理するコマンド
+        logic                       src_valid;
+        logic                       src_first;
+        logic                       src_last;
+        addr_t                      src_addr;
+        cnt_t                       src_cnt;
+        user_t                      src_user;
+        
+        assign src_valid = rem_busy || ff_s_valid;
+        assign src_first = rem_busy ? 1'b0     : ff_s_first;
+        assign src_last  = rem_busy ? rem_last : ff_s_last;
+        assign src_addr  = rem_busy ? rem_addr : ff_s_addr;
+        assign src_cnt   = rem_busy ? rem_cnt  : cnt_t'(ff_s_len) + cnt_t'(LEN_OFFSET);
+        assign src_user  = rem_busy ? rem_user : ff_s_user;
+        
+        // 次の境界までのユニット数 (1 ～ 2^UNIT_ALIGN)
+        cnt_t                       unit_addr;
+        cnt_t                       room;
+        logic                       fit;
+        if ( UNIT_ALIGN > 0 ) begin : blk_unit_addr
+            assign unit_addr = cnt_t'(src_addr[ALIGN-1:UNIT_SIZE]);
+        end
+        else begin : blk_unit_addr_zero
+            assign unit_addr = '0;
+        end
+        assign room = (cnt_t'(1) << UNIT_ALIGN) - unit_addr;
+        assign fit  = (src_cnt <= room);
+        
         logic                       reg_first;
         logic                       reg_last;
-        logic                       reg_lflag;
         user_t                      reg_user;
         addr_t                      reg_addr;
         len_t                       reg_len;
-        len_t                       reg_len_base;
         logic                       reg_valid;
         
         always_ff @(posedge clk) begin
             if ( reset ) begin
-                reg_split    <= 1'b0;
-                reg_first    <= 1'bx;
-                reg_last     <= 1'bx;
-                reg_lflag    <= 1'bx;
-                reg_user     <= {USER_BITS{1'bx}};
-                reg_addr     <= {ADDR_BITS{1'bx}};
-                reg_len      <= {LEN_BITS{1'bx}};
-                reg_len_base <= {LEN_BITS{1'bx}};
-                reg_valid    <= 1'b0;
+                rem_busy  <= 1'b0;
+                rem_addr  <= 'x;
+                rem_cnt   <= 'x;
+                rem_last  <= 'x;
+                rem_user  <= 'x;
+                reg_first <= 'x;
+                reg_last  <= 'x;
+                reg_user  <= 'x;
+                reg_addr  <= 'x;
+                reg_len   <= 'x;
+                reg_valid <= 1'b0;
             end
             else if ( cke && (!m_valid || m_ready) ) begin
-                reg_valid <= 1'b0;
-                if ( !reg_split ) begin
-                    reg_first    <= ff_s_first;
-                    reg_last     <= ff_s_last;
-                    reg_lflag    <= ff_s_last;
-                    reg_user     <= ff_s_user;
-                    reg_addr     <= ff_s_addr;
-                    reg_len      <= ff_s_len;
-                    reg_len_base <= ff_s_len;
-                    reg_valid    <= ff_s_valid;
-                    if ( align_over ) begin
-                        reg_split <= 1'b1;
-                        reg_last  <= 1'b0;
-                        reg_len   <= len_t'(align_addr) - len_t'(unit_addr) - len_t'(LEN_OFFSET);
-                    end
+                reg_valid <= src_valid;
+                reg_first <= src_first;
+                reg_addr  <= src_addr;
+                reg_user  <= src_user;
+                if ( fit ) begin
+                    // 残り全部
+                    reg_len  <= len_t'(src_cnt - cnt_t'(LEN_OFFSET));
+                    reg_last <= src_last;
+                    rem_busy <= 1'b0;
                 end
                 else begin
-                    reg_first <= 1'b0;
-                    reg_last  <= reg_lflag;
-                    reg_split <= 1'b0;
-                    reg_addr  <= reg_addr + ((addr_t'(reg_len) + addr_t'(1'b1)) << UNIT_SIZE);
-                    reg_len   <= reg_len_base - reg_len - len_t'(LEN_OFFSET);
-                    reg_valid <= 1'b1;
+                    // 境界まで出力して残りを保持
+                    reg_len  <= len_t'(room - cnt_t'(LEN_OFFSET));
+                    reg_last <= 1'b0;
+                    rem_busy <= src_valid;
+                    rem_addr <= src_addr + (addr_t'(room) << UNIT_SIZE);
+                    rem_cnt  <= src_cnt - room;
+                    rem_last <= src_last;
+                    rem_user <= src_user;
                 end
             end
         end
@@ -185,7 +211,7 @@ module jelly3_address_align_split
         assign m_len   = reg_len;
         assign m_valid = reg_valid;
         
-        assign ff_s_ready = (!m_valid || m_ready) && ~reg_split;
+        assign ff_s_ready = (!m_valid || m_ready) && !rem_busy;
     end
     endgenerate
     
