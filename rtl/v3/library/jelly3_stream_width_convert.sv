@@ -307,24 +307,22 @@ module jelly3_stream_width_convert
         logic                   reg_valid   ;
         always_ff @(posedge clk) begin
             if ( cke && ff_s_ready ) begin
+                // バッファは後着のユニットを末尾側に置き, 末尾側 count ユニットを有効とするので
+                // 先頭 align_s ユニットの破棄と align_m ユニットの空き挿入は count の調整のみで行う
+                // (データをシフトすると捨てるべき先頭側が残ってしまう)
+                tmp_data = ff_s_packet.data;
+                tmp_strb = ff_s_packet.strb;
+                tmp_keep = ff_s_packet.keep;
                 if ( ff_s_packet.first ) begin
-                    if ( endian ) begin
-                        tmp_data = (ff_s_packet.data >> (ff_s_packet.align_s * $bits(unit_t)));
-                        tmp_strb = (ff_s_packet.strb >> ff_s_packet.align_s);
-                        tmp_keep = (ff_s_packet.keep >> ff_s_packet.align_s);
-                    end
-                    else begin
-                        tmp_data = (ff_s_packet.data << (ff_s_packet.align_s * $bits(unit_t)));
-                        tmp_strb = (ff_s_packet.strb << ff_s_packet.align_s);
-                        tmp_keep = (ff_s_packet.keep << ff_s_packet.align_s);
+                    // 破棄した先頭ユニットが align_m の空き領域に現れないよう strb/keep を落とす
+                    for ( int i = 0; i < S_NUM; i++ ) begin
+                        if ( i < int'(ff_s_packet.align_s) ) begin
+                            tmp_strb[endian ? (S_NUM-1 - i) : i] = 1'b0;
+                            tmp_keep[endian ? (S_NUM-1 - i) : i] = 1'b0;
+                        end
                     end
                 end
-                else begin
-                    tmp_data = ff_s_packet.data;
-                    tmp_strb = ff_s_packet.strb;
-                    tmp_keep = ff_s_packet.keep;
-                end
-                
+
                 reg_data   <= tmp_data          ;
                 reg_strb   <= tmp_strb          ;
                 reg_keep   <= tmp_keep          ;
