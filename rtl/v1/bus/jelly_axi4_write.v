@@ -642,7 +642,7 @@ module jelly_axi4_write
             );
     
     assign bfifo_valid = ack_bvalid && ack_blast;
-    assign ack_bready  = s_bready || !(ack_bvalid && ack_blast);
+    assign ack_bready  = bfifo_ready || !(ack_bvalid && ack_blast);
     
     
 endmodule

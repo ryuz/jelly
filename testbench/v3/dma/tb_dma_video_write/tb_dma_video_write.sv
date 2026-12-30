@@ -1,419 +1,305 @@
+// ---------------------------------------------------------------------------
+//  jelly3_dma_video_write self-checking testbench
+//
+//   映像ソースの画素値に {frame[7:0], y[11:0], x[11:0]} を埋め込み,
+//   DMA 完了後のメモリ内容を検査する.
+//
+//   test1 : oneshot 1フレーム
+//   test2 : oneshot 3フレーム (F_SIZE=2, FRAME_STEP)
+//   test3 : 連続モードで数フレーム取り込んだ後に停止
+//   test4a: auto_addr (buffer_request/buffer_addr) で oneshot
+//   test4b: auto_addr と同時に offset を変更 (TEST_OFFSET_UPDATE=1 時のみ)
+//   test5 : フレーム完了で IRQ_STATUS が立ち, out_irq は IRQ_ENABLE でマスクされる
+//
+//   結果は PASS / FAIL を表示し, FAIL 時は $fatal で終了する
+// ---------------------------------------------------------------------------
 
 `timescale 1ns / 1ps
 `default_nettype none
 
 
 module tb_dma_video_write();
-    
+
+    // -----------------------------
+    //  test parameter
+    // -----------------------------
+
+    parameter   bit     AXI4L_ASYNC     = 1;
+    parameter   bit     AXI4S_ASYNC     = 1;
+    parameter   real    AXI4L_PERIOD    = 10.0;
+    parameter   real    AXI4S_PERIOD    = 7.0;     // AXI4S_ASYNC=0 の場合は M_PERIOD を使用
+    parameter   real    M_PERIOD        = 4.0;
+
+    parameter   int     IMG_WIDTH       = 61;
+    parameter   int     IMG_HEIGHT      = 13;
+    parameter   int     H_BLANK         = 8;
+    parameter   int     V_BLANK         = 30;
+    parameter   int     SRC_VALID_RATE  = 80;       // [%]
+    parameter   int     M_AW_BUSY_RATE  = 20;
+    parameter   int     M_W_BUSY_RATE   = 20;
+    parameter   int     M_B_BUSY_RATE   = 20;
+    parameter   int     M_B_DELAY_MAX   = 8;
+    parameter   int     AWLEN_MAX       = 15;
+    parameter   int     SEED            = 1;
+    parameter   bit     TEST_OFFSET_UPDATE = 0;    // レビュー指摘 #4 の再現テストを行う
+    parameter   int     TIMEOUT_US      = 2000;
+
+    localparam  int     ADDR_BITS       = 32;
+    localparam  int     AXI4L_DATA_BITS = 64;
+    localparam  int     AXI4_DATA_BITS  = 128;
+    localparam  int     PIXEL_BYTES     = 4;
+
+
     initial begin
-        $dumpfile("tb_dma_video_write.vcd");
-        $dumpvars(0, tb_dma_video_write);
-    
-    #40000000
-        $finish;
+        if ( $test$plusargs("dump") ) begin
+            $dumpfile("tb_dma_video_write.vcd");
+            $dumpvars(0, tb_dma_video_write);
+        end
     end
-    
+
 
     // -----------------------------
     //  reset & clock
     // -----------------------------
 
-    localparam RATE100  = 10.0;
-    localparam RATE250  =  5.0;
-
     logic   reset = 1'b1;
-    initial #(RATE100*100)  reset = 1'b0;
+    initial #1000 reset = 1'b0;
 
-    logic   clk100 = 1'b1;
-    always #(RATE100/2.0)  clk100 = ~clk100;
-    
-    logic   clk250 = 1'b1;
-    always #(RATE250/2.0)  clk250 = ~clk250;
+    logic   clk_l = 1'b1;
+    logic   clk_s = 1'b1;
+    logic   clk_m = 1'b1;
+    always #(AXI4L_PERIOD/2.0) clk_l = ~clk_l;
+    always #(AXI4S_PERIOD/2.0) clk_s = ~clk_s;
+    always #(M_PERIOD    /2.0) clk_m = ~clk_m;
 
-    logic       axi4l_aresetn;
-    logic       axi4l_aclk;
-    assign axi4l_aresetn = ~reset;
-    assign axi4l_aclk    = clk100;
+    logic   axi4l_aclk;
+    logic   axi4s_aclk;
+    logic   axi4_aclk;
+    assign axi4_aclk  = clk_m;
+    assign axi4l_aclk = AXI4L_ASYNC ? clk_l : clk_m;
+    assign axi4s_aclk = AXI4S_ASYNC ? clk_s : clk_m;
 
-    logic       axi4s_aresetn;
-    logic       axi4s_aclk;
-    assign axi4s_aresetn = ~reset;
-    assign axi4s_aclk    = clk250;
+    logic   axi4l_aresetn;
+    logic   axi4s_aresetn;
+    logic   axi4_aresetn;
+    always_ff @(posedge axi4l_aclk) axi4l_aresetn <= ~reset;
+    always_ff @(posedge axi4s_aclk) axi4s_aresetn <= ~reset;
+    always_ff @(posedge axi4_aclk ) axi4_aresetn  <= ~reset;
 
 
     // -----------------------------
-    //  target
+    //  DUT
     // -----------------------------
-
-    parameter   bit                             AXI4L_ASYNC           = 1;
-    parameter   int                             REGADR_BITS           = 8;
-    parameter   bit                             AXI4S_ASYNC           = 1;
-    parameter   int                             ADDR_BITS             = 32;
-    parameter   int                             AXI4_AWID             = 0;
-    parameter   bit     [0:0]                   AXI4_AWLOCK           = 1'b0;
-    parameter   bit     [3:0]                   AXI4_AWCACHE          = 4'b0001;
-    parameter   bit     [2:0]                   AXI4_AWPROT           = 3'b000;
-    parameter   int                             AXI4_AWQOS            = 0;
-    parameter   bit     [3:0]                   AXI4_AWREGION         = 4'b0000;
-    parameter   int                             AXI4_ALIGN            = 12;  // 2^12 = 4k が境;
-    parameter   int                             INDEX_BITS            = 1;
-    parameter   bit                             SIZE_OFFSET           = 1'b1;
-    parameter   int                             H_SIZE_BITS           = 12;
-    parameter   int                             V_SIZE_BITS           = 12;
-    parameter   int                             F_SIZE_BITS           = 8;
-    parameter   int                             LINE_STEP_BITS        = 16;
-    parameter   int                             FRAME_STEP_BITS       = 32;
-    parameter   bit     [3:0]                   INIT_CTL_CONTROL      = 4'b0000;
-    parameter   bit     [0:0]                   INIT_IRQ_ENABLE       = 1'b0;
-    parameter   bit     [ADDR_BITS-1:0]         INIT_PARAM_ADDR       = 0;
-    parameter   bit     [ADDR_BITS-1:0]         INIT_PARAM_OFFSET     = 0;
-    parameter   bit     [7:0]                   INIT_PARAM_AWLEN_MAX  = 0;
-    parameter   bit     [H_SIZE_BITS-1:0]       INIT_PARAM_H_SIZE     = 0;
-    parameter   bit     [V_SIZE_BITS-1:0]       INIT_PARAM_V_SIZE     = 0;
-    parameter   bit     [LINE_STEP_BITS-1:0]    INIT_PARAM_LINE_STEP  = 0;
-    parameter   bit     [F_SIZE_BITS-1:0]       INIT_PARAM_F_SIZE     = 0;
-    parameter   bit     [FRAME_STEP_BITS-1:0]   INIT_PARAM_FRAME_STEP = 0;
-    parameter   bit                             INIT_SKIP_EN          = 1'b1;
-    parameter   bit     [2:0]                   INIT_DETECT_FIRST     = 3'b010;
-    parameter   bit     [2:0]                   INIT_DETECT_LAST      = 3'b001;
-    parameter   bit                             INIT_PADDING_EN       = 1'b1;
-    parameter                                   INIT_PADDING_DATA     = '0;
-    parameter                                   INIT_PADDING_STRB     = '0;
-    parameter                                   CORE_ID               = 32'h527a_0110;
-    parameter                                   CORE_VERSION          = 32'h0000_0000;
-    parameter   bit                             BYPASS_GATE           = 0;
-    parameter   bit                             BYPASS_ALIGN          = 0;
-    parameter   bit                             WDETECTOR_CHANGE      = 0;
-    parameter   bit                             DETECTOR_ENABLE       = 1;
-    parameter   bit                             ALLOW_UNALIGNED       = 1;
-    parameter   int                             CAPACITY_BITS         = 32;
-    parameter   int                             WFIFO_PTR_BITS        = 9;
-    parameter                                   WFIFO_RAM_TYPE        = "block";
-    parameter   bit                             WFIFO_LOW_DEALY       = 0;
-    parameter   bit                             WFIFO_DOUT_REG        = 1;
-    parameter   bit                             WFIFO_S_REG           = 0;
-    parameter   bit                             WFIFO_M_REG           = 1;
-    parameter   int                             AWFIFO_PTR_BITS       = 4;
-    parameter                                   AWFIFO_RAM_TYPE       = "distributed";
-    parameter   bit                             AWFIFO_LOW_DEALY      = 1;
-    parameter   bit                             AWFIFO_DOUT_REG       = 1;
-    parameter   bit                             AWFIFO_S_REG          = 1;
-    parameter   bit                             AWFIFO_M_REG          = 1;
-    parameter   int                             BFIFO_PTR_BITS        = 4;
-    parameter                                   BFIFO_RAM_TYPE        = "distributed";
-    parameter   bit                             BFIFO_LOW_DEALY       = 0;
-    parameter   bit                             BFIFO_DOUT_REG        = 0;
-    parameter   bit                             BFIFO_S_REG           = 0;
-    parameter   bit                             BFIFO_M_REG           = 0;
-    parameter   int                             SWFIFOPTR_BITS        = 4;
-    parameter                                   SWFIFORAM_TYPE        = "distributed";
-    parameter   bit                             SWFIFOLOW_DEALY       = 1;
-    parameter   bit                             SWFIFODOUT_REG        = 0;
-    parameter   bit                             SWFIFOS_REG           = 0;
-    parameter   bit                             SWFIFOM_REG           = 0;
-    parameter   int                             MBFIFO_PTR_BITS       = 4;
-    parameter                                   MBFIFO_RAM_TYPE       = "distributed";
-    parameter   bit                             MBFIFO_LOW_DEALY      = 1;
-    parameter   bit                             MBFIFO_DOUT_REG       = 0;
-    parameter   bit                             MBFIFO_S_REG          = 0;
-    parameter   bit                             MBFIFO_M_REG          = 0;
-    parameter   int                             WDATFIFO_PTR_BITS     = 4;
-    parameter   bit                             WDATFIFO_DOUT_REG     = 0;
-    parameter                                   WDATFIFO_RAM_TYPE     = "distributed";
-    parameter   bit                             WDATFIFO_LOW_DEALY    = 1;
-    parameter   bit                             WDATFIFO_S_REG        = 0;
-    parameter   bit                             WDATFIFO_M_REG        = 0;
-    parameter   bit                             WDAT_S_REG            = 0;
-    parameter   bit                             WDAT_M_REG            = 1;
-    parameter   int                             BACKFIFO_PTR_BITS     = 4;
-    parameter   bit                             BACKFIFO_DOUT_REG     = 0;
-    parameter                                   BACKFIFO_RAM_TYPE     = "distributed";
-    parameter   bit                             BACKFIFO_LOW_DEALY    = 1;
-    parameter   bit                             BACKFIFO_S_REG        = 0;
-    parameter   bit                             BACKFIFO_M_REG        = 0;
-    parameter   bit                             BACK_S_REG            = 0;
-    parameter   bit                             BACK_M_REG            = 1;
-    parameter   bit                             CONVERT_S_REG         = 0;
-
-
-    logic                       endian;
-    logic   [0:0]               out_irq;
-    logic                       buffer_request;
-    logic                       buffer_release;
-    logic    [ADDR_BITS-1:0]    buffer_addr;
-    
 
     jelly3_axi4s_if
             #(
-                .USER_BITS      (1      ),
-                .DATA_BITS      (32     )
+                .USER_BITS      (1                  ),
+                .DATA_BITS      (PIXEL_BYTES*8      )
             )
         axi4s
             (
-                .aresetn        (~reset ),
-                .aclk           (clk250 ),
-                .aclken         (1'b1   )
+                .aresetn        (axi4s_aresetn      ),
+                .aclk           (axi4s_aclk         ),
+                .aclken         (1'b1               )
             );
 
     jelly3_axi4_if
             #(
-                .ADDR_BITS      (32     ),
-                .DATA_BITS      (128    )
+                .ADDR_BITS      (ADDR_BITS          ),
+                .DATA_BITS      (AXI4_DATA_BITS     )
             )
         axi4
             (
-                .aresetn        (~reset ),
-                .aclk           (clk250 ),
-                .aclken         (1'b1   )
+                .aresetn        (axi4_aresetn       ),
+                .aclk           (axi4_aclk          ),
+                .aclken         (1'b1               )
             );
 
     jelly3_axi4l_if
             #(
-                .ADDR_BITS      (32     ),
-                .DATA_BITS      (64     )
+                .ADDR_BITS      (32                 ),
+                .DATA_BITS      (AXI4L_DATA_BITS    )
             )
         axi4l
             (
-                .aresetn        (~reset ),
-                .aclk           (clk100 ),
-                .aclken         (1'b1   )
+                .aresetn        (axi4l_aresetn      ),
+                .aclk           (axi4l_aclk         ),
+                .aclken         (1'b1               )
             );
-    
+
+    logic   [0:0]               out_irq;
+    logic                       buffer_request;
+    logic                       buffer_release;
+    logic   [ADDR_BITS-1:0]     buffer_addr;
 
     jelly3_dma_video_write
             #(
-                .AXI4L_ASYNC            (AXI4L_ASYNC           ),
-                .REGADR_BITS            (REGADR_BITS           ),
-                .AXI4S_ASYNC            (AXI4S_ASYNC           ),
-                .ADDR_BITS              (ADDR_BITS             ),
-                .AXI4_AWID              (AXI4_AWID             ),
-                .AXI4_AWLOCK            (AXI4_AWLOCK           ),
-                .AXI4_AWCACHE           (AXI4_AWCACHE          ),
-                .AXI4_AWPROT            (AXI4_AWPROT           ),
-                .AXI4_AWQOS             (AXI4_AWQOS            ),
-                .AXI4_AWREGION          (AXI4_AWREGION         ),
-                .AXI4_ALIGN             (AXI4_ALIGN            ),
-                .INDEX_BITS             (INDEX_BITS            ),
-                .SIZE_OFFSET            (SIZE_OFFSET           ),
-                .H_SIZE_BITS            (H_SIZE_BITS           ),
-                .V_SIZE_BITS            (V_SIZE_BITS           ),
-                .F_SIZE_BITS            (F_SIZE_BITS           ),
-                .LINE_STEP_BITS         (LINE_STEP_BITS        ),
-                .FRAME_STEP_BITS        (FRAME_STEP_BITS       ),
-                .INIT_CTL_CONTROL       (INIT_CTL_CONTROL      ),
-                .INIT_IRQ_ENABLE        (INIT_IRQ_ENABLE       ),
-                .INIT_PARAM_ADDR        (INIT_PARAM_ADDR       ),
-                .INIT_PARAM_OFFSET      (INIT_PARAM_OFFSET     ),
-                .INIT_PARAM_AWLEN_MAX   (INIT_PARAM_AWLEN_MAX  ),
-                .INIT_PARAM_H_SIZE      (INIT_PARAM_H_SIZE     ),
-                .INIT_PARAM_V_SIZE      (INIT_PARAM_V_SIZE     ),
-                .INIT_PARAM_LINE_STEP   (INIT_PARAM_LINE_STEP  ),
-                .INIT_PARAM_F_SIZE      (INIT_PARAM_F_SIZE     ),
-                .INIT_PARAM_FRAME_STEP  (INIT_PARAM_FRAME_STEP ),
-                .INIT_SKIP_EN           (INIT_SKIP_EN          ),
-                .INIT_DETECT_FIRST      (INIT_DETECT_FIRST     ),
-                .INIT_DETECT_LAST       (INIT_DETECT_LAST      ),
-                .INIT_PADDING_EN        (INIT_PADDING_EN       ),
-                .INIT_PADDING_DATA      (INIT_PADDING_DATA     ),
-                .INIT_PADDING_STRB      (INIT_PADDING_STRB     ),
-                .CORE_ID                (CORE_ID               ),
-                .CORE_VERSION           (CORE_VERSION          ),
-                .BYPASS_GATE            (BYPASS_GATE           ),
-                .BYPASS_ALIGN           (BYPASS_ALIGN          ),
-                .WDETECTOR_CHANGE       (WDETECTOR_CHANGE      ),
-                .DETECTOR_ENABLE        (DETECTOR_ENABLE       ),
-                .ALLOW_UNALIGNED        (ALLOW_UNALIGNED       ),
-                .CAPACITY_BITS          (CAPACITY_BITS         ),
-                .WFIFO_PTR_BITS         (WFIFO_PTR_BITS        ),
-                .WFIFO_RAM_TYPE         (WFIFO_RAM_TYPE        ),
-                .WFIFO_LOW_DEALY        (WFIFO_LOW_DEALY       ),
-                .WFIFO_DOUT_REG         (WFIFO_DOUT_REG        ),
-                .WFIFO_S_REG            (WFIFO_S_REG           ),
-                .WFIFO_M_REG            (WFIFO_M_REG           ),
-                .AWFIFO_PTR_BITS        (AWFIFO_PTR_BITS       ),
-                .AWFIFO_RAM_TYPE        (AWFIFO_RAM_TYPE       ),
-                .AWFIFO_LOW_DEALY       (AWFIFO_LOW_DEALY      ),
-                .AWFIFO_DOUT_REG        (AWFIFO_DOUT_REG       ),
-                .AWFIFO_S_REG           (AWFIFO_S_REG          ),
-                .AWFIFO_M_REG           (AWFIFO_M_REG          ),
-                .BFIFO_PTR_BITS         (BFIFO_PTR_BITS        ),
-                .BFIFO_RAM_TYPE         (BFIFO_RAM_TYPE        ),
-                .BFIFO_LOW_DEALY        (BFIFO_LOW_DEALY       ),
-                .BFIFO_DOUT_REG         (BFIFO_DOUT_REG        ),
-                .BFIFO_S_REG            (BFIFO_S_REG           ),
-                .BFIFO_M_REG            (BFIFO_M_REG           ),
-                .SWFIFOPTR_BITS         (SWFIFOPTR_BITS        ),
-                .SWFIFORAM_TYPE         (SWFIFORAM_TYPE        ),
-                .SWFIFOLOW_DEALY        (SWFIFOLOW_DEALY       ),
-                .SWFIFODOUT_REG         (SWFIFODOUT_REG        ),
-                .SWFIFOS_REG            (SWFIFOS_REG           ),
-                .SWFIFOM_REG            (SWFIFOM_REG           ),
-                .MBFIFO_PTR_BITS        (MBFIFO_PTR_BITS       ),
-                .MBFIFO_RAM_TYPE        (MBFIFO_RAM_TYPE       ),
-                .MBFIFO_LOW_DEALY       (MBFIFO_LOW_DEALY      ),
-                .MBFIFO_DOUT_REG        (MBFIFO_DOUT_REG       ),
-                .MBFIFO_S_REG           (MBFIFO_S_REG          ),
-                .MBFIFO_M_REG           (MBFIFO_M_REG          ),
-                .WDATFIFO_PTR_BITS      (WDATFIFO_PTR_BITS     ),
-                .WDATFIFO_DOUT_REG      (WDATFIFO_DOUT_REG     ),
-                .WDATFIFO_RAM_TYPE      (WDATFIFO_RAM_TYPE     ),
-                .WDATFIFO_LOW_DEALY     (WDATFIFO_LOW_DEALY    ),
-                .WDATFIFO_S_REG         (WDATFIFO_S_REG        ),
-                .WDATFIFO_M_REG         (WDATFIFO_M_REG        ),
-                .WDAT_S_REG             (WDAT_S_REG            ),
-                .WDAT_M_REG             (WDAT_M_REG            ),
-                .BACKFIFO_PTR_BITS      (BACKFIFO_PTR_BITS     ),
-                .BACKFIFO_DOUT_REG      (BACKFIFO_DOUT_REG     ),
-                .BACKFIFO_RAM_TYPE      (BACKFIFO_RAM_TYPE     ),
-                .BACKFIFO_LOW_DEALY     (BACKFIFO_LOW_DEALY    ),
-                .BACKFIFO_S_REG         (BACKFIFO_S_REG        ),
-                .BACKFIFO_M_REG         (BACKFIFO_M_REG        ),
-                .BACK_S_REG             (BACK_S_REG            ),
-                .BACK_M_REG             (BACK_M_REG            ),
-                .CONVERT_S_REG          (CONVERT_S_REG         )
+                .AXI4L_ASYNC            (AXI4L_ASYNC        ),
+                .REGADR_BITS            (8                  ),
+                .AXI4S_ASYNC            (AXI4S_ASYNC        ),
+                .ADDR_BITS              (ADDR_BITS          ),
+                .INDEX_BITS             (8                  ),
+                .SIZE_OFFSET            (1'b1               ),
+                .H_SIZE_BITS            (12                 ),
+                .V_SIZE_BITS            (12                 ),
+                .F_SIZE_BITS            (8                  ),
+                .LINE_STEP_BITS         (16                 ),
+                .FRAME_STEP_BITS        (32                 ),
+                .INIT_DETECT_FIRST      (3'b010             ),
+                .INIT_DETECT_LAST       (3'b001             ),
+                .INIT_PADDING_EN        (1'b1               ),
+                .ALLOW_UNALIGNED        (1                  )
             )
         u_dma_video_write
             (
-                .endian,
-
-                .s_axi4s                (axi4s.s),
-                .m_axi4                 (axi4.mw),
-
-                .s_axi4l                (axi4l.s),
-                .out_irq,
-                
-                .buffer_request,
-                .buffer_release,
-                .buffer_addr
+                .endian                 (1'b0               ),
+                .s_axi4s                (axi4s.s            ),
+                .m_axi4                 (axi4.mw            ),
+                .s_axi4l                (axi4l.s            ),
+                .out_irq                (out_irq            ),
+                .buffer_request         (buffer_request     ),
+                .buffer_release         (buffer_release     ),
+                .buffer_addr            (buffer_addr        )
             );
-    
 
-    jelly3_model_axi4_s
+
+    // -----------------------------
+    //  AXI4 slave model
+    // -----------------------------
+
+    tb_axi4_wslave_checker
             #(
-                .MEM_ADDR_BITS      (16                   ),
-                .READ_DATA_ADDR     (0                    ),
-                .WRITE_LOG_FILE     ("axi4_write_log.txt" ),
-                .READ_LOG_FILE      (""                   ),
-                .AW_DELAY           (0                    ),
-                .AR_DELAY           (0                    ),
-                .AW_FIFO_PTR_BITS   (0                    ),
-                .W_FIFO_PTR_BITS    (0                    ),
-                .B_FIFO_PTR_BITS    (0                    ),
-                .AR_FIFO_PTR_BITS   (0                    ),
-                .R_FIFO_PTR_BITS    (0                    ),
-                .AW_BUSY_RATE       (0                    ),
-                .W_BUSY_RATE        (0                    ),
-                .B_BUSY_RATE        (0                    ),
-                .AR_BUSY_RATE       (0                    ),
-                .R_BUSY_RATE        (0                    ),
-                .AW_RAND_SEED       (0                    ),
-                .W_RAND_SEED        (1                    ),
-                .B_RAND_SEED        (2                    ),
-                .AR_RAND_SEED       (3                    ),
-                .R_RAND_SEED        (4                    )
+                .ID_WIDTH       (axi4.ID_BITS               ),
+                .ADDR_WIDTH     (ADDR_BITS                  ),
+                .DATA_SIZE      ($clog2(AXI4_DATA_BITS/8)   ),
+                .DATA_WIDTH     (AXI4_DATA_BITS             ),
+                .LEN_WIDTH      (axi4.LEN_BITS              ),
+                .ALIGN          (12                         ),
+                .AW_BUSY_RATE   (M_AW_BUSY_RATE             ),
+                .W_BUSY_RATE    (M_W_BUSY_RATE              ),
+                .B_BUSY_RATE    (M_B_BUSY_RATE              ),
+                .B_DELAY_MAX    (M_B_DELAY_MAX              ),
+                .SEED           (SEED + 100                 )
             )
-        u_model_axi4_s
+        u_slave
             (
-                .s_axi4             (axi4                 )
+                .aresetn        (axi4.aresetn       ),
+                .aclk           (axi4.aclk          ),
+                .awid           (axi4.awid          ),
+                .awaddr         (axi4.awaddr        ),
+                .awlen          (axi4.awlen         ),
+                .awsize         (axi4.awsize        ),
+                .awburst        (axi4.awburst       ),
+                .awvalid        (axi4.awvalid       ),
+                .awready        (axi4.awready       ),
+                .wdata          (axi4.wdata         ),
+                .wstrb          (axi4.wstrb         ),
+                .wlast          (axi4.wlast         ),
+                .wvalid         (axi4.wvalid        ),
+                .wready         (axi4.wready        ),
+                .bid            (axi4.bid           ),
+                .bresp          (axi4.bresp         ),
+                .bvalid         (axi4.bvalid        ),
+                .bready         (axi4.bready        )
             );
+    assign axi4.buser = '0;
 
-
-    /*
 
     // -----------------------------
-    //  model
-    // -----------------------------
-    int     cycle_count = 0;
-    always_ff @(posedge axi4s_aclk) cycle_count <= cycle_count + 1'b1;
-    
-    wire    timeout_busy = (cycle_count >= 300000 && cycle_count <= 500000);
-    
-
-    localparam  FRAME_NUM = 3;
-    
-    localparam  IMG_WIDTH  = 256;
-    localparam  IMG_HEIGHT = 256;
-
-    // master
-    jelly3_model_axi4s_m
-            #(
-                .IMG_WIDTH          (IMG_WIDTH-11),
-                .IMG_HEIGHT         (IMG_HEIGHT/2),
-                .FILE_NAME          ("../Mandrill_256x256.ppm"),
-                .FILE_IMG_WIDTH     (256),
-                .FILE_IMG_HEIGHT    (256),
-                .BUSY_RATE          (50),
-                .RANDOM_SEED        (123)
-            )
-        u_model_axi4s_m
-            (
-                .aclken             (1'b1           ),
-                .enable             (1'b1           ),
-                .busy               (               ),
-
-                .m_axi4s            (i_axi4s_src.m  ),
-                .out_x              (               ),
-                .out_y              (               ),
-                .out_f              (               )
-            );
-
-    // slave
-    always_ff @(posedge axi4l_aclk) begin
-        i_axi4s_dst.tready <= 1'($random());
-    end
-    
-    
-
-    // -----------------------------
-    //  dump
+    //  video source
     // -----------------------------
 
-    integer     fp_img;
-    initial begin
-         fp_img = $fopen("out_img.ppm", "w");
-         $fdisplay(fp_img, "P3");
-         $fdisplay(fp_img, "%d %d", IMG_WIDTH, IMG_HEIGHT*FRAME_NUM);
-         $fdisplay(fp_img, "255");
-    end
-    
-    always_ff @(posedge axi4s_aclk) begin
-        if ( axi4s_aresetn && i_axi4s_dst.tvalid && i_axi4s_dst.tready ) begin
-             $fdisplay(fp_img, "%d %d %d", i_axi4s_dst.tdata[0*8 +: 8], i_axi4s_dst.tdata[1*8 +: 8], i_axi4s_dst.tdata[2*8 +: 8]);
+    int     src_frame = 0;
+    int     src_x     = 0;
+    int     src_y     = 0;
+    int     src_blank = 0;
+    int     seed_src  = SEED * 7 + 1;
+
+    always @(posedge axi4s_aclk) begin
+        if ( ~axi4s_aresetn ) begin
+            axi4s.tdata  <= '0;
+            axi4s.tuser  <= '0;
+            axi4s.tlast  <= 1'b0;
+            axi4s.tvalid <= 1'b0;
+            src_frame = 0;
+            src_x     = 0;
+            src_y     = 0;
+            src_blank = 0;
         end
-    end
-    
-    integer frame_count = 0;
-    always_ff @(posedge axi4s_aclk) begin
-        if ( axi4s_aresetn && i_axi4s_dst.tuser[0] && i_axi4s_dst.tvalid && i_axi4s_dst.tready ) begin
-            $display("frame : %d", frame_count);
-            frame_count = frame_count + 1;
-            if ( frame_count > FRAME_NUM+1 ) begin
-                $finish();
+        else begin
+            if ( axi4s.tvalid && axi4s.tready ) begin
+                // 次の画素へ
+                src_x++;
+                if ( src_x >= IMG_WIDTH ) begin
+                    src_x = 0;
+                    src_y++;
+                    src_blank = H_BLANK;
+                    if ( src_y >= IMG_HEIGHT ) begin
+                        src_y = 0;
+                        src_frame++;
+                        src_blank = V_BLANK;
+                    end
+                end
+            end
+
+            if ( !axi4s.tvalid || axi4s.tready ) begin
+                if ( src_blank > 0 ) begin
+                    src_blank--;
+                    axi4s.tvalid <= 1'b0;
+                end
+                else if ( $unsigned($random(seed_src)) % 100 < SRC_VALID_RATE ) begin
+                    axi4s.tdata  <= {8'(src_frame), 12'(src_y), 12'(src_x)};
+                    axi4s.tuser  <= 1'((src_x == 0) && (src_y == 0));
+                    axi4s.tlast  <= (src_x == IMG_WIDTH - 1);
+                    axi4s.tvalid <= 1'b1;
+                end
+                else begin
+                    axi4s.tvalid <= 1'b0;
+                end
             end
         end
     end
-    
 
 
     // -----------------------------
-    //  access
+    //  buffer manager (auto_addr)
     // -----------------------------
 
-    localparam type axi4l_addr_t = logic [i_axi4l.ADDR_BITS-1:0];
-    localparam type axi4l_data_t = logic [i_axi4l.DATA_BITS-1:0];
+    localparam  logic   [ADDR_BITS-1:0]     BUFFER_ADDR = 32'h0080_0000;
 
-    localparam  axi4l_addr_t    ADR_CORE_ID            = axi4l_addr_t'('h00) * (i_axi4l.DATA_BITS/8);
-    localparam  axi4l_addr_t    ADR_CORE_VERSION       = axi4l_addr_t'('h01) * (i_axi4l.DATA_BITS/8);
-    localparam  axi4l_addr_t    ADR_CTL_CONTROL        = axi4l_addr_t'('h04) * (i_axi4l.DATA_BITS/8);
-    localparam  axi4l_addr_t    ADR_CTL_STATUS         = axi4l_addr_t'('h05) * (i_axi4l.DATA_BITS/8);
-    localparam  axi4l_addr_t    ADR_CTL_INDEX          = axi4l_addr_t'('h07) * (i_axi4l.DATA_BITS/8);
-    localparam  axi4l_addr_t    ADR_CTL_SKIP           = axi4l_addr_t'('h08) * (i_axi4l.DATA_BITS/8);
-    localparam  axi4l_addr_t    ADR_CTL_FRM_TIMER_EN   = axi4l_addr_t'('h0a) * (i_axi4l.DATA_BITS/8);
-    localparam  axi4l_addr_t    ADR_CTL_FRM_TIMEOUT    = axi4l_addr_t'('h0b) * (i_axi4l.DATA_BITS/8);
-    localparam  axi4l_addr_t    ADR_PARAM_WIDTH        = axi4l_addr_t'('h10) * (i_axi4l.DATA_BITS/8);
-    localparam  axi4l_addr_t    ADR_PARAM_HEIGHT       = axi4l_addr_t'('h11) * (i_axi4l.DATA_BITS/8);
-    localparam  axi4l_addr_t    ADR_PARAM_FILL         = axi4l_addr_t'('h12) * (i_axi4l.DATA_BITS/8);
-    localparam  axi4l_addr_t    ADR_PARAM_TIMEOUT      = axi4l_addr_t'('h13) * (i_axi4l.DATA_BITS/8);
+    int     buffer_request_count = 0;
+    int     buffer_release_count = 0;
+    assign buffer_addr = BUFFER_ADDR;
+    always @(posedge axi4l_aclk) begin
+        if ( axi4l_aresetn ) begin
+            if ( buffer_request ) buffer_request_count++;
+        end
+    end
+
+
+    // -----------------------------
+    //  register access
+    // -----------------------------
+
+    localparam type axi4l_addr_t = logic [axi4l.ADDR_BITS-1:0];
+    localparam type axi4l_data_t = logic [axi4l.DATA_BITS-1:0];
+    localparam type axi4l_strb_t = logic [axi4l.STRB_BITS-1:0];
+
+    localparam  int REG_CORE_ID         = 'h00;
+    localparam  int REG_CTL_CONTROL     = 'h04;
+    localparam  int REG_CTL_STATUS      = 'h05;
+    localparam  int REG_CTL_INDEX       = 'h07;
+    localparam  int REG_IRQ_ENABLE      = 'h08;
+    localparam  int REG_IRQ_STATUS      = 'h09;
+    localparam  int REG_IRQ_CLR         = 'h0a;
+    localparam  int REG_PARAM_AWADDR    = 'h10;
+    localparam  int REG_PARAM_AWOFFSET  = 'h18;
+    localparam  int REG_PARAM_AWLEN_MAX = 'h1c;
+    localparam  int REG_PARAM_H_SIZE    = 'h20;
+    localparam  int REG_PARAM_V_SIZE    = 'h24;
+    localparam  int REG_PARAM_LINE_STEP = 'h25;
+    localparam  int REG_PARAM_F_SIZE    = 'h28;
+    localparam  int REG_PARAM_FRM_STEP  = 'h29;
 
     jelly3_axi4l_accessor
             #(
@@ -425,41 +311,287 @@ module tb_dma_video_write();
             )
         u_axi4l_accessor
             (
-                .m_axi4l        (i_axi4l.m)
+                .m_axi4l        (axi4l.m)
             );
+
+    task automatic reg_write(input int idx, input longint data);
+        u_axi4l_accessor.write_reg('0, idx, axi4l_data_t'(data), '1);
+    endtask
+
+    task automatic reg_read(input int idx, output axi4l_data_t data);
+        u_axi4l_accessor.read_reg('0, idx, data);
+    endtask
+
+
+    // -----------------------------
+    //  checker
+    // -----------------------------
+
+    int     error_count = 0;
+
+    // メモリから1画素を読む(未書き込みバイトがあれば 'x)
+    function automatic logic [31:0] mem_read32(longint addr);
+        logic [31:0] v;
+        for ( int i = 0; i < 4; i++ ) begin
+            v[i*8 +: 8] = u_slave.mem.exists(addr + i) ? u_slave.mem[addr + i] : 8'hxx;
+        end
+        return v;
+    endfunction
+
+    // 1フレーム分を検査し, フレーム番号を返す
+    function automatic int check_frame(string name, longint base, int line_step, int expect_frame);
+        int err   = 0;
+        int frame = -1;
+        for ( int y = 0; y < IMG_HEIGHT; y++ ) begin
+            for ( int x = 0; x < IMG_WIDTH; x++ ) begin
+                logic [31:0] v;
+                v = mem_read32(base + longint'(y) * line_step + longint'(x) * PIXEL_BYTES);
+                if ( $isunknown(v) ) begin
+                    if ( err < 5 ) $display("[ERROR] %s : pixel (%0d,%0d) not written", name, x, y);
+                    err++;
+                    continue;
+                end
+                if ( frame < 0 ) begin
+                    frame = int'(v[31:24]);
+                    if ( expect_frame >= 0 && frame != (expect_frame & 8'hff) ) begin
+                        $display("[ERROR] %s : frame number exp=%0d act=%0d", name, expect_frame & 8'hff, frame);
+                        err++;
+                    end
+                end
+                if ( v != {8'(frame), 12'(y), 12'(x)} ) begin
+                    if ( err < 5 ) $display("[ERROR] %s : pixel (%0d,%0d) exp=%h act=%h", name, x, y, {8'(frame), 12'(y), 12'(x)}, v);
+                    err++;
+                end
+            end
+        end
+        error_count += err;
+        $display("[check] %s : frame=%0d errors=%0d", name, frame, err);
+        return frame;
+    endfunction
+
+    // 書き込まれたバイト数の検査(領域外への書き込み検出)
+    task automatic check_mem_size(string name, int frames);
+        int exp = frames * IMG_WIDTH * IMG_HEIGHT * PIXEL_BYTES;
+        if ( u_slave.mem.size() != exp ) begin
+            $display("[ERROR] %s : written bytes exp=%0d act=%0d", name, exp, u_slave.mem.size());
+            error_count++;
+        end
+    endtask
+
+    // status が 0 になるまで待つ
+    task automatic wait_idle(string name, int timeout_us);
+        axi4l_data_t    status;
+        realtime        t0;
+        t0 = $realtime;
+        do begin
+            #1000;
+            reg_read(REG_CTL_STATUS, status);
+            if ( $realtime - t0 > timeout_us * 1000.0 ) begin
+                $display("[ERROR] %s : timeout (DMA does not finish)", name);
+                error_count++;
+                finish_test();
+            end
+        end while ( status[0] != 1'b0 );
+    endtask
+
+    // 現在の転送に入るまで待つ
+    task automatic wait_busy(string name);
+        axi4l_data_t    status;
+        int             n = 0;
+        do begin
+            reg_read(REG_CTL_STATUS, status);
+            n++;
+            if ( n > 1000 ) begin
+                $display("[ERROR] %s : DMA does not start", name);
+                error_count++;
+                finish_test();
+            end
+        end while ( status[0] != 1'b1 );
+    endtask
+
+    task automatic check_irq(string name, logic exp_status, logic exp_irq);
+        axi4l_data_t    status;
+        reg_read(REG_IRQ_STATUS, status);
+        if ( status[0] !== exp_status || out_irq !== exp_irq ) begin
+            $display("[ERROR] %s : irq_status=%b out_irq=%b (expected %b %b)", name, status[0], out_irq, exp_status, exp_irq);
+            error_count++;
+        end
+    endtask
+
+    task automatic finish_test();
+        $display("----------------------------------------");
+        $display(" AXI bursts     : %0d (B=%0d)", u_slave.aw_count, u_slave.b_count);
+        $display(" errors         : tb=%0d slave=%0d", error_count, u_slave.error_count);
+        if ( error_count == 0 && u_slave.error_count == 0 ) begin
+            $display(" RESULT : PASS");
+            $display("----------------------------------------");
+            $finish;
+        end
+        else begin
+            $display(" RESULT : FAIL");
+            $display("----------------------------------------");
+            $fatal(1, "test failed");
+        end
+    endtask
+
+
+    // -----------------------------
+    //  test sequence
+    // -----------------------------
+
+    localparam  int     LINE_STEP  = IMG_WIDTH * PIXEL_BYTES + 36;
+    localparam  int     FRAME_STEP = IMG_HEIGHT * LINE_STEP + 4096 + 20;
 
     initial begin
         axi4l_data_t    rdata;
-        
-        #(RATE100*200);
-        $display("start");
-        u_axi4l_accessor.read(ADR_CORE_ID,          rdata);
-        u_axi4l_accessor.read(ADR_CORE_VERSION,     rdata);
-        u_axi4l_accessor.read(ADR_CTL_CONTROL,      rdata);
-        u_axi4l_accessor.read(ADR_CTL_STATUS,       rdata);
-        u_axi4l_accessor.read(ADR_CTL_INDEX,        rdata);
-        u_axi4l_accessor.read(ADR_CTL_SKIP,         rdata);
-        u_axi4l_accessor.read(ADR_CTL_FRM_TIMER_EN, rdata);
-        u_axi4l_accessor.read(ADR_CTL_FRM_TIMEOUT,  rdata);
-        u_axi4l_accessor.read(ADR_PARAM_WIDTH,      rdata);
-        u_axi4l_accessor.read(ADR_PARAM_HEIGHT,     rdata);
-        u_axi4l_accessor.read(ADR_PARAM_FILL,       rdata);
-        u_axi4l_accessor.read(ADR_PARAM_TIMEOUT,    rdata);
-                
-        #(RATE100*100);
-        $display("enable");
+        int             f0, f1, f2;
 
-        u_axi4l_accessor.write(ADR_PARAM_WIDTH,  IMG_WIDTH,  4'b1111);
-        u_axi4l_accessor.write(ADR_PARAM_HEIGHT, IMG_HEIGHT, 4'b1111);
-        u_axi4l_accessor.write(ADR_PARAM_TIMEOUT, 1000, 4'b1111);
-        u_axi4l_accessor.write(ADR_CTL_FRM_TIMEOUT,     100000, 4'b1111);
-        u_axi4l_accessor.write(ADR_CTL_FRM_TIMER_EN,         1, 4'b1111);
-        u_axi4l_accessor.write(ADR_CTL_CONTROL, 1, 4'b1111);
-        u_axi4l_accessor.read(ADR_CTL_STATUS,    rdata);
+        @(posedge axi4l_aresetn);
+        #10000;
 
+        reg_read(REG_CORE_ID, rdata);
+        if ( rdata[31:0] != 32'h527a_0110 ) begin
+            $display("[ERROR] CORE_ID mismatch : %h", rdata);
+            error_count++;
+        end
+
+        // 共通設定
+        reg_write(REG_PARAM_AWLEN_MAX, AWLEN_MAX);
+        reg_write(REG_PARAM_H_SIZE,    IMG_WIDTH  - 1);
+        reg_write(REG_PARAM_V_SIZE,    IMG_HEIGHT - 1);
+        reg_write(REG_PARAM_LINE_STEP, LINE_STEP);
+        reg_write(REG_PARAM_FRM_STEP,  FRAME_STEP);
+
+
+        // ---- test1 : oneshot 1 frame
+        $display("==== test1 : oneshot 1 frame");
+        u_slave.mem.delete();
+        reg_write(REG_PARAM_AWADDR,   32'h0010_0000);
+        reg_write(REG_PARAM_AWOFFSET, 0);
+        reg_write(REG_PARAM_F_SIZE,   0);
+        reg_write(REG_CTL_CONTROL,    4'b0111);     // oneshot + update + enable
+        wait_busy("test1");
+        wait_idle("test1", TIMEOUT_US);
+        reg_read(REG_CTL_CONTROL, rdata);
+        if ( rdata[0] != 1'b0 ) begin
+            $display("[ERROR] test1 : enable bit not cleared by oneshot");
+            error_count++;
+        end
+        void'(check_frame("test1", 32'h0010_0000, LINE_STEP, -1));
+        check_mem_size("test1", 1);
+
+
+        // ---- test2 : oneshot 3 frames (unaligned address + offset)
+        $display("==== test2 : oneshot 3 frames");
+        u_slave.mem.delete();
+        reg_write(REG_PARAM_AWADDR,   32'h0020_0004);
+        reg_write(REG_PARAM_AWOFFSET, 32'h0000_0ff8);
+        reg_write(REG_PARAM_F_SIZE,   2);
+        reg_write(REG_CTL_CONTROL,    4'b0111);
+        wait_busy("test2");
+        wait_idle("test2", TIMEOUT_US);
+        f0 = check_frame("test2-0", 32'h0020_0004 + 32'h0ff8 + 0*FRAME_STEP, LINE_STEP, -1);
+        f1 = check_frame("test2-1", 32'h0020_0004 + 32'h0ff8 + 1*FRAME_STEP, LINE_STEP, f0 + 1);
+        f2 = check_frame("test2-2", 32'h0020_0004 + 32'h0ff8 + 2*FRAME_STEP, LINE_STEP, f0 + 2);
+        check_mem_size("test2", 3);
+
+
+        // ---- test3 : continuous mode
+        $display("==== test3 : continuous");
+        u_slave.mem.delete();
+        reg_write(REG_PARAM_AWADDR,   32'h0030_0000);
+        reg_write(REG_PARAM_AWOFFSET, 0);
+        reg_write(REG_PARAM_F_SIZE,   0);
+        reg_write(REG_CTL_CONTROL,    4'b0011);     // update + enable
+        begin
+            axi4l_data_t idx0, idx;
+            int          n = 0;
+            reg_read(REG_CTL_INDEX, idx0);
+            // update を毎回立て直して index の進みでフレーム数を数える
+            while ( n < 3 ) begin
+                reg_write(REG_CTL_CONTROL, 4'b0011);
+                do begin
+                    #2000;
+                    reg_read(REG_CTL_INDEX, idx);
+                end while ( idx[7:0] == idx0[7:0] );
+                idx0 = idx;
+                n++;
+            end
+        end
+        reg_write(REG_CTL_CONTROL, 4'b0000);        // stop
+        wait_idle("test3", TIMEOUT_US);
+        void'(check_frame("test3", 32'h0030_0000, LINE_STEP, -1));
+        check_mem_size("test3", 1);
+
+
+        // ---- test4a : auto address (buffer_request), オフセット変更なし
+        $display("==== test4a : auto address");
+        u_slave.mem.delete();
+        buffer_request_count = 0;
+        reg_write(REG_CTL_CONTROL,    4'b1111);     // auto_addr + oneshot + update + enable
+        wait_busy("test4a");
+        wait_idle("test4a", TIMEOUT_US);
+        void'(check_frame("test4a", BUFFER_ADDR, LINE_STEP, -1));   // test3 で設定した offset=0
+        check_mem_size("test4a", 1);
+        if ( buffer_request_count != 1 ) begin
+            $display("[ERROR] test4a : buffer_request count exp=1 act=%0d", buffer_request_count);
+            error_count++;
+        end
+
+        // ---- test4b : auto address + 同時にオフセット変更 (レビュー指摘 #4)
+        if ( TEST_OFFSET_UPDATE ) begin
+            $display("==== test4b : auto address with offset update");
+            u_slave.mem.delete();
+            reg_write(REG_PARAM_AWOFFSET, 32'h0000_0100);
+            reg_write(REG_CTL_CONTROL,    4'b1111);
+            wait_busy("test4b");
+            wait_idle("test4b", TIMEOUT_US);
+            void'(check_frame("test4b", BUFFER_ADDR + 32'h0100, LINE_STEP, -1));
+            check_mem_size("test4b", 1);
+        end
+
+        // ---- test5 : frame end IRQ
+        $display("==== test5 : irq");
+        begin
+            // IRQ_ENABLE=0 : status は立つが out_irq は出ない
+            u_slave.mem.delete();
+            reg_write(REG_IRQ_ENABLE, 0);
+            reg_write(REG_IRQ_CLR,    1);
+            reg_write(REG_PARAM_AWADDR,   32'h0010_0000);
+            reg_write(REG_PARAM_AWOFFSET, 0);
+            reg_write(REG_PARAM_F_SIZE,   0);
+            check_irq("test5-0 before", 1'b0, 1'b0);
+            reg_write(REG_CTL_CONTROL,    4'b0111);     // oneshot + update + enable
+            wait_busy("test5-0");
+            check_irq("test5-0 busy  ", 1'b0, 1'b0);
+            wait_idle("test5-0", TIMEOUT_US);
+            check_irq("test5-0 done  ", 1'b1, 1'b0);
+            void'(check_frame("test5-0", 32'h0010_0000, LINE_STEP, -1));
+
+            // IRQ_ENABLE=1 : out_irq が出る
+            reg_write(REG_IRQ_ENABLE, 1);
+            check_irq("test5-1 enable", 1'b1, 1'b1);
+            reg_write(REG_IRQ_CLR,    1);
+            check_irq("test5-1 clear ", 1'b0, 1'b0);
+            reg_write(REG_CTL_CONTROL,    4'b0111);
+            wait_busy("test5-1");
+            wait_idle("test5-1", TIMEOUT_US);
+            check_irq("test5-1 done  ", 1'b1, 1'b1);
+            reg_write(REG_IRQ_CLR,    1);
+            check_irq("test5-1 clear ", 1'b0, 1'b0);
+        end
+
+        #10000;
+        finish_test();
     end
 
-    */
+    // 全体タイムアウト
+    initial begin
+        #(TIMEOUT_US * 1000.0 * 10);
+        $display("[ERROR] global timeout");
+        error_count++;
+        finish_test();
+    end
 
 endmodule
 

@@ -559,7 +559,7 @@ module jelly_axi4_write_nd
                 .USER_WIDTH         (0),
                 .HAS_FIRST          (1),
                 .HAS_LAST           (1),
-                .ASYNC              (WASYNC),
+                .ASYNC              (BASYNC),
                 .FIFO_PTR_WIDTH     (BACKFIFO_PTR_WIDTH),
                 .FIFO_DOUT_REGS     (BACKFIFO_DOUT_REGS),
                 .FIFO_RAM_TYPE      (BACKFIFO_RAM_TYPE),

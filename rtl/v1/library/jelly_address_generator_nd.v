@@ -164,12 +164,12 @@ module jelly_address_generator_nd
                 
                 for ( i = N-1; i >= 0; i = i-1 ) begin
                     if ( i == 0 || reg_last[i-1] ) begin
-                        next_addr[i*LEN_WIDTH +: LEN_WIDTH] = reg_addr[i*LEN_WIDTH +: LEN_WIDTH] + ff_s_step[i*STEP_WIDTH +: STEP_WIDTH];
+                        next_addr[i*ADDR_WIDTH +: ADDR_WIDTH] = reg_addr[i*ADDR_WIDTH +: ADDR_WIDTH] + ff_s_step[i*STEP_WIDTH +: STEP_WIDTH];
                     end
                 end
                 for ( i = N-2; i >= 0; i = i-1 ) begin
                     if ( reg_last[i] ) begin
-                        next_addr[i*LEN_WIDTH +: LEN_WIDTH] = next_addr[(i+1)*LEN_WIDTH +: LEN_WIDTH];
+                        next_addr[i*ADDR_WIDTH +: ADDR_WIDTH] = next_addr[(i+1)*ADDR_WIDTH +: ADDR_WIDTH];
                     end
                 end
             end

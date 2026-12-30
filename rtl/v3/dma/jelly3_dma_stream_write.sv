@@ -492,7 +492,7 @@ module jelly3_dma_stream_write
                 end
                 
                 if ( buffer_request ) begin
-                    reg_awaddr        <= buffer_addr + reg_shadow_awoffset;
+                    reg_awaddr        <= buffer_addr + (reg_ctl_control[1] ? reg_param_awoffset : reg_shadow_awoffset);
                     reg_shadow_awaddr <= buffer_addr;
                 end
                 
@@ -501,6 +501,7 @@ module jelly3_dma_stream_write
             // end
             if ( sig_end ) begin
                 reg_ctl_status <= 1'b0;
+                reg_irq_status <= 1'b1;     // frame end irq (IRQ_CLR と同時の場合はセット優先)
                 if ( reg_ctl_control[2] ) begin // oneshot
                     reg_ctl_control[0] <= 1'b0;
                 end

@@ -478,7 +478,7 @@ module jelly2_dma_stream_read
                 end
                 
                 if ( buffer_request ) begin
-                    reg_araddr           <= buffer_addr + reg_shadow_aroffset;
+                    reg_araddr           <= buffer_addr + (reg_ctl_control[1] ? reg_param_aroffset : reg_shadow_aroffset);
                     reg_shadow_araddr    <= buffer_addr;
                 end
                 
@@ -487,6 +487,7 @@ module jelly2_dma_stream_read
             // end
             if ( sig_end ) begin
                 reg_ctl_status <= 1'b0;
+                reg_irq_status <= 1'b1;     // frame end irq (IRQ_CLR と同時の場合はセット優先)
                 if ( reg_ctl_control[2] ) begin // oneshot
                     reg_ctl_control[0] <= 1'b0;
                 end
