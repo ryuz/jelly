@@ -19,7 +19,7 @@ SRCS  = ../$(TOP_MODULE).sv
 
 # test scenarios (name : verilator -G options)
 SCENARIOS  = s16m4_as s16m4_as_be s4m16_as s4m16_as_be s3m2_as s16m4_am s4m16_am s4m16_am_be s16m4_asam s4m8_asam_be
-SCENARIOS += v2_s4m16_am
+SCENARIOS += $(addprefix v2_,s16m4_as s16m4_as_be s4m16_as s4m16_as_be s3m2_as s16m4_am s4m16_am s4m16_am_be s16m4_asam s4m8_asam_be)
 
 G_s16m4_as      = -GS_NUM=16 -GM_NUM=4  -GUSE_ALIGN_S=1 -GUSE_ALIGN_M=0
 G_s16m4_as_be   = -GS_NUM=16 -GM_NUM=4  -GUSE_ALIGN_S=1 -GUSE_ALIGN_M=0 -GENDIAN=1
@@ -33,9 +33,16 @@ G_s16m4_asam    = -GS_NUM=16 -GM_NUM=4  -GUSE_ALIGN_S=1 -GUSE_ALIGN_M=1
 G_s4m8_asam_be  = -GS_NUM=4  -GM_NUM=8  -GUSE_ALIGN_S=1 -GUSE_ALIGN_M=1 -GENDIAN=1
 
 # v2 (jelly2_stream_width_convert) 比較用
-G_v2_s4m16_am   = -DJELLY_V2 $(G_s4m16_am)
-# 期待 FAIL (v2 は align_s の向きが逆)
-G_v2_s16m4_as   = -DJELLY_V2 $(G_s16m4_as)
+G_v2_s16m4_as      = -DJELLY_V2 $(G_s16m4_as)
+G_v2_s16m4_as_be   = -DJELLY_V2 $(G_s16m4_as_be)
+G_v2_s4m16_as      = -DJELLY_V2 $(G_s4m16_as)
+G_v2_s4m16_as_be   = -DJELLY_V2 $(G_s4m16_as_be)
+G_v2_s3m2_as       = -DJELLY_V2 $(G_s3m2_as)
+G_v2_s16m4_am      = -DJELLY_V2 $(G_s16m4_am)
+G_v2_s4m16_am      = -DJELLY_V2 $(G_s4m16_am)
+G_v2_s4m16_am_be   = -DJELLY_V2 $(G_s4m16_am_be)
+G_v2_s16m4_asam    = -DJELLY_V2 $(G_s16m4_asam)
+G_v2_s4m8_asam_be  = -DJELLY_V2 $(G_s4m8_asam_be)
 
 
 # 追加オプション (例: make run_s16m4_as GEXTRA=-GSEED=2 TAG=_s2)
