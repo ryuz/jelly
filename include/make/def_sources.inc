@@ -726,6 +726,7 @@ JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/library/jelly3_histry_buffer_mem_rf.
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/library/jelly3_histry_buffer_mem_sdp.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/library/jelly3_pulse_async.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/library/jelly3_ram_async_dualport.sv
+JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/library/jelly3_ram_dualport.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/library/jelly3_ram_simple_dualport.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/library/jelly3_ram_singleport.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/library/jelly3_reset_async.sv

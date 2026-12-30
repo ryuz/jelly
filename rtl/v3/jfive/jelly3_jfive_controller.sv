@@ -318,22 +318,25 @@ module jelly3_jfive_controller
     tcm_data_t      tcm_port1_din   ;
     tcm_data_t      tcm_port1_dout  ;
 
-    jelly2_ram_dualport
+    jelly3_ram_dualport
             #(
-                .ADDR_WIDTH     ($bits(tcm_addr_t)  ),
-                .DATA_WIDTH     (32                 ),
-                .WE_WIDTH       (4                  ),
-                .WORD_WIDTH     (8                  ),
+                .ADDR_BITS      ($bits(tcm_addr_t)  ),
+                .DATA_BITS      ($bits(tcm_data_t)  ),
+                .WE_BITS        ($bits(tcm_we_t)    ),
+                .WORD_BITS      (8                  ),
                 .RAM_TYPE       (TCM_RAM_TYPE       ),
-                .DOUT_REGS0     (1                  ),
-                .DOUT_REGS1     (1                  ),
+                .DOUT_REG0      (1                  ),
+                .DOUT_REG1      (1                  ),
                 .MODE0          (TCM_RAM_MODE       ),
                 .MODE1          (TCM_RAM_MODE       ),
                 .FILLMEM        (TCM_FILLMEM        ),
                 .FILLMEM_DATA   (TCM_FILLMEM_DATA   ),
                 .READMEMB       (TCM_READMEMB       ),
                 .READMEMH       (TCM_READMEMH       ),
-                .READMEM_FIlE   (TCM_READMEM_FIlE   )
+                .READMEM_FILE   (TCM_READMEM_FIlE   ),
+                .DEVICE         (DEVICE             ),
+                .SIMULATION     (SIMULATION         ),
+                .DEBUG          (DEBUG              )
             )
         u_ram_dualport
             (

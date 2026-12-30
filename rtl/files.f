@@ -790,6 +790,7 @@ rtl/v3/library/jelly3_histry_buffer_mem_rf.sv
 rtl/v3/library/jelly3_histry_buffer_mem_sdp.sv
 rtl/v3/library/jelly3_histry_buffer_mem.sv
 rtl/v3/library/jelly3_pulse_async.sv
+rtl/v3/library/jelly3_ram_dualport.sv
 rtl/v3/library/jelly3_ram_simple_dualport.sv
 rtl/v3/library/jelly3_ram_singleport.sv
 rtl/v3/library/jelly3_reset_async.sv

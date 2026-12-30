@@ -176,22 +176,22 @@ module tb_main
     mem_data_t      port1_din   ;
     mem_data_t      port1_dout  ;
 
-    jelly2_ram_dualport
+    jelly3_ram_dualport
             #(
-                .ADDR_WIDTH     ($bits(mem_addr_t)  ),
-                .DATA_WIDTH     (32                 ),
-                .WE_WIDTH       (4                  ),
-                .WORD_WIDTH     (8                  ),
+                .ADDR_BITS      ($bits(mem_addr_t)  ),
+                .DATA_BITS      ($bits(mem_data_t)  ),
+                .WE_BITS        ($bits(mem_we_t)    ),
+                .WORD_BITS      (8                  ),
                 .RAM_TYPE       ("block"            ),
-                .DOUT_REGS0     (1                  ),
-                .DOUT_REGS1     (1                  ),
+                .DOUT_REG0      (1                  ),
+                .DOUT_REG1      (1                  ),
                 .MODE0          ("WRITE_FIRST"      ),
                 .MODE1          ("WRITE_FIRST"      ),
                 .FILLMEM        (0                  ),
                 .FILLMEM_DATA   (0                  ),
                 .READMEMB       (0                  ),
                 .READMEMH       (1                  ),
-                .READMEM_FIlE   ("../mem.hex"       )
+                .READMEM_FILE   ("../mem.hex"       )
             )
         u_ram_dualport
             (
