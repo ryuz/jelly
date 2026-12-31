@@ -21,7 +21,7 @@ SRCS += $(JELLY_TOP_DIR)/testbench/v3/bus/common/tb_axi4_rslave_checker.sv
 # test scenarios (name : verilator -G options)
 SCENARIOS  = async sync rready_full unaligned0 byte_addr rgb24 noflag
 SCENARIOS += cross_multi cross_multi_ua0 bus32
-SCENARIOS += v2_unaligned0
+SCENARIOS += v2_async v2_unaligned0
 
 G_async           =
 G_sync            = -GARASYNC=0 -GRASYNC=0 -GCASYNC=0
@@ -39,10 +39,8 @@ G_bus32           = -GAXI4_DATA_WIDTH=32
 # v2 (jelly2_axi4_read_nd) 比較用
 # v2 は aligned 時に s_rfirst/s_rlast を出さず, s_c もバースト単位で出るので検査しない
 G_v2_unaligned0      = -DJELLY_V2 $(G_unaligned0) -GCHECK_FLAGS=0 -GCHECK_COMPLETION=0
-# 期待 FAIL
-#   v2_async          : v2 は width_convert の align_s が逆向きで非アラインアドレスを正しく読めない
-#   v2_cross_multi_ua0: 旧実装の境界分割は 1 回のみ
 G_v2_async           = -DJELLY_V2 $(G_async)
+# 期待 FAIL (旧実装の境界分割は 1 回のみ)
 G_v2_cross_multi_ua0 = -DJELLY_V2 $(G_cross_multi_ua0) -GCHECK_FLAGS=0 -GCHECK_COMPLETION=0
 
 
