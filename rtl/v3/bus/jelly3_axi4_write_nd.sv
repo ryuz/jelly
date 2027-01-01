@@ -27,6 +27,7 @@ module jelly3_axi4_write_nd
             parameter   bit     BASYNC           = 1                ,
 
             parameter   int     BYTE_BITS        = 8                ,
+            parameter   type    byte_t           = logic [BYTE_BITS-1:0],
             parameter   bit     BYPASS_GATE      = 0                ,
             parameter   bit     BYPASS_ALIGN     = 0                ,
             parameter   bit     WDETECTOR_ENABLE = 1                ,
@@ -37,7 +38,9 @@ module jelly3_axi4_write_nd
             parameter   bit     HAS_WLAST        = 0                ,
 
             parameter   int     ADDR_BITS        = 32               ,   // m_axi4.ADDR_BITS と一致させること
+            parameter   type    addr_t           = logic [ADDR_BITS-1:0],
             parameter   int     LEN_BITS         = 8                ,   // m_axi4.LEN_BITS と一致させること
+            parameter   type    len_t            = logic [LEN_BITS-1:0],
             parameter   int     AXI4_ALIGN       = 12               ,   // 2^12 = 4k が境界
             parameter   int     AXI4_AWID        = 0                ,
             parameter   bit     [0:0]   AXI4_AWLOCK   = 1'b0        ,
@@ -47,12 +50,17 @@ module jelly3_axi4_write_nd
             parameter   bit     [3:0]   AXI4_AWREGION = 4'b0000     ,
 
             parameter   int     S_WDATA_BITS     = 32               ,
+            parameter   type    s_wdata_t        = logic [S_WDATA_BITS-1:0],
             parameter   int     S_WSTRB_BITS     = S_WDATA_BITS / BYTE_BITS,
+            parameter   type    s_wstrb_t        = logic [S_WSTRB_BITS-1:0],
             parameter   int     S_AWSTEP_BITS    = ADDR_BITS        ,
+            parameter   type    s_awstep_t       = logic [S_AWSTEP_BITS-1:0],
             parameter   int     S_AWLEN_BITS     = ADDR_BITS        ,
+            parameter   type    s_awlen_t        = logic [S_AWLEN_BITS-1:0],
             parameter   bit     S_AWLEN_OFFSET   = 1'b1             ,
 
             parameter   int     CAPACITY_BITS    = ADDR_BITS        ,   // 内部キューイング用
+            parameter   type    capacity_t       = logic [CAPACITY_BITS-1:0],
 
             parameter   bit     CONVERT_S_REG    = 0                ,
 
@@ -97,17 +105,17 @@ module jelly3_axi4_write_nd
 
             input   var logic                                   s_awresetn      ,
             input   var logic                                   s_awclk         ,
-            input   var logic   [ADDR_BITS-1:0]                 s_awaddr        ,
-            input   var logic   [LEN_BITS-1:0]                  s_awlen_max     ,
-            input   var logic   [N-1:0][S_AWSTEP_BITS-1:0]      s_awstep        ,   // step0は無視(連続アクセスのみ)
-            input   var logic   [N-1:0][S_AWLEN_BITS-1:0]       s_awlen         ,
+            input   var addr_t                                  s_awaddr        ,
+            input   var len_t                                   s_awlen_max     ,
+            input   var s_awstep_t [N-1:0]                      s_awstep        ,   // step0は無視(連続アクセスのみ)
+            input   var s_awlen_t [N-1:0]                       s_awlen         ,
             input   var logic                                   s_awvalid       ,
             output  var logic                                   s_awready       ,
 
             input   var logic                                   s_wresetn       ,
             input   var logic                                   s_wclk          ,
-            input   var logic   [S_WDATA_BITS-1:0]              s_wdata         ,
-            input   var logic   [S_WSTRB_BITS-1:0]              s_wstrb         ,
+            input   var s_wdata_t                               s_wdata         ,
+            input   var s_wstrb_t                               s_wstrb         ,
             input   var logic   [N-1:0]                         s_wfirst        ,
             input   var logic   [N-1:0]                         s_wlast         ,
             input   var logic                                   s_wvalid        ,
@@ -117,8 +125,8 @@ module jelly3_axi4_write_nd
             input   var logic   [N-1:0]                         wdetect_first   ,
             input   var logic   [N-1:0]                         wdetect_last    ,
             input   var logic                                   wpadding_en     ,
-            input   var logic   [S_WDATA_BITS-1:0]              wpadding_data   ,
-            input   var logic   [S_WSTRB_BITS-1:0]              wpadding_strb   ,
+            input   var s_wdata_t                               wpadding_data   ,
+            input   var s_wstrb_t                               wpadding_strb   ,
 
             input   var logic                                   s_bresetn       ,
             input   var logic                                   s_bclk          ,
@@ -135,10 +143,6 @@ module jelly3_axi4_write_nd
     //  local parameter
     // ---------------------------------------------
 
-    localparam  type    addr_t   = logic    [ADDR_BITS-1:0];
-    localparam  type    axlen_t  = logic    [LEN_BITS-1:0];
-    localparam  type    step_t   = logic    [S_AWSTEP_BITS-1:0];
-    localparam  type    s_len_t  = logic    [S_AWLEN_BITS-1:0];
     localparam  type    flag_t   = logic    [N-1:0];
 
     logic   m_reset;
@@ -152,9 +156,9 @@ module jelly3_axi4_write_nd
     // m_aclk 側にクロック載せ替え
     typedef struct packed {
         addr_t                  addr;
-        axlen_t                 len_max;
-        step_t  [N-1:0]         step;
-        s_len_t [N-1:0]         len;
+        len_t                   len_max;
+        s_awstep_t [N-1:0]      step;
+        s_awlen_t [N-1:0]       len;
     } aw_t;
 
     aw_t        awfifo_data;
@@ -193,8 +197,8 @@ module jelly3_axi4_write_nd
 
     // address generate
     typedef struct packed {
-        s_len_t     len;
-        axlen_t     len_max;
+        s_awlen_t   len;
+        len_t       len_max;
     } adrgen_user_t;
 
     addr_t          adrgen_addr;
@@ -209,9 +213,12 @@ module jelly3_axi4_write_nd
         jelly3_address_generator_nd
                 #(
                     .N                      (N-1                ),
-                    .ADDR_BITS              (ADDR_BITS          ),
-                    .STEP_BITS              (S_AWSTEP_BITS      ),
-                    .LEN_BITS               (S_AWLEN_BITS       ),
+                    .ADDR_BITS              ($bits(addr_t)      ),
+                    .addr_t                 (addr_t             ),
+                    .STEP_BITS              ($bits(s_awstep_t)  ),
+                    .step_t                 (s_awstep_t         ),
+                    .LEN_BITS               ($bits(s_awlen_t)   ),
+                    .len_t                  (s_awlen_t          ),
                     .LEN_OFFSET             (S_AWLEN_OFFSET     ),
                     .USER_BITS              ($bits(adrgen_user_t)),
                     .user_t                 (adrgen_user_t      ),
@@ -251,8 +258,8 @@ module jelly3_axi4_write_nd
     // コマンド分岐 (0:書き込みコア, 1:データ補正, 2:B応答フラグ)
     typedef struct packed {
         addr_t      addr;
-        s_len_t     len;
-        axlen_t     len_max;
+        s_awlen_t   len;
+        len_t       len_max;
         flag_t      first;
         flag_t      last;
     } cmd_t;
@@ -286,8 +293,8 @@ module jelly3_axi4_write_nd
     //  1D write core
     // ---------------------------------------------
 
-    logic   [S_WDATA_BITS-1:0]      write_wdata;
-    logic   [S_WSTRB_BITS-1:0]      write_wstrb;
+    s_wdata_t                       write_wdata;
+    s_wstrb_t                       write_wstrb;
     flag_t                          write_wfirst;
     flag_t                          write_wlast;
     logic                           write_wvalid;
@@ -301,15 +308,18 @@ module jelly3_axi4_write_nd
                 .AWASYNC                (0                      ),
                 .WASYNC                 (WASYNC                 ),
                 .BASYNC                 (BASYNC                 ),
-                .BYTE_BITS              (BYTE_BITS              ),
+                .BYTE_BITS              ($bits(byte_t)          ),
+                .byte_t                 (byte_t                 ),
                 .BYPASS_GATE            (BYPASS_GATE            ),
                 .BYPASS_ALIGN           (BYPASS_ALIGN           ),
                 .ALLOW_UNALIGNED        (ALLOW_UNALIGNED        ),
                 .HAS_WSTRB              (HAS_WSTRB              ),
                 .HAS_WFIRST             (HAS_WFIRST             ),
                 .HAS_WLAST              (HAS_WLAST              ),
-                .ADDR_BITS              (ADDR_BITS              ),
-                .LEN_BITS               (LEN_BITS               ),
+                .ADDR_BITS              ($bits(addr_t)          ),
+                .addr_t                 (addr_t                 ),
+                .LEN_BITS               ($bits(len_t)           ),
+                .len_t                  (len_t                  ),
                 .AXI4_ALIGN             (AXI4_ALIGN             ),
                 .AXI4_AWID              (AXI4_AWID              ),
                 .AXI4_AWLOCK            (AXI4_AWLOCK            ),
@@ -317,11 +327,15 @@ module jelly3_axi4_write_nd
                 .AXI4_AWPROT            (AXI4_AWPROT            ),
                 .AXI4_AWQOS             (AXI4_AWQOS             ),
                 .AXI4_AWREGION          (AXI4_AWREGION          ),
-                .S_WDATA_BITS           (S_WDATA_BITS           ),
-                .S_WSTRB_BITS           (S_WSTRB_BITS           ),
-                .S_AWLEN_BITS           (S_AWLEN_BITS           ),
+                .S_WDATA_BITS           ($bits(s_wdata_t)       ),
+                .s_wdata_t              (s_wdata_t              ),
+                .S_WSTRB_BITS           ($bits(s_wstrb_t)       ),
+                .s_wstrb_t              (s_wstrb_t              ),
+                .S_AWLEN_BITS           ($bits(s_awlen_t)       ),
+                .s_awlen_t              (s_awlen_t              ),
                 .S_AWLEN_OFFSET         (S_AWLEN_OFFSET         ),
-                .CAPACITY_BITS          (CAPACITY_BITS          ),
+                .CAPACITY_BITS          ($bits(capacity_t)      ),
+                .capacity_t             (capacity_t             ),
                 .CONVERT_S_REG          (CONVERT_S_REG          ),
                 .WFIFO_PTR_BITS         (WFIFO_PTR_BITS         ),
                 .WFIFO_RAM_TYPE         (WFIFO_RAM_TYPE         ),
@@ -378,8 +392,8 @@ module jelly3_axi4_write_nd
 
     // サイズに合わせてデータ補正
     typedef struct packed {
-        logic   [S_WSTRB_BITS-1:0]  strb;
-        logic   [S_WDATA_BITS-1:0]  data;
+        s_wstrb_t                   strb;
+        s_wdata_t                   data;
     } w_t;
 
     w_t     write_w;
@@ -391,7 +405,8 @@ module jelly3_axi4_write_nd
                 .DETECTOR_ENABLE    (WDETECTOR_ENABLE   ),
                 .DATA_BITS          ($bits(w_t)         ),
                 .data_t             (w_t                ),
-                .LEN_BITS           (S_AWLEN_BITS       ),
+                .LEN_BITS           ($bits(s_awlen_t)   ),
+                .len_t              (s_awlen_t          ),
                 .LEN_OFFSET         (S_AWLEN_OFFSET     ),
                 .USER_BITS          (1                  ),
                 .S_REG              (WDAT_S_REG         ),

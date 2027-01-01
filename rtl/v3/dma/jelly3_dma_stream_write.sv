@@ -16,14 +16,19 @@ module jelly3_dma_stream_write
             // 基本設定
             parameter   int                             N                   = 2,
             parameter   int                             AWADDR_BITS         = 49,
+            parameter   type                            awaddr_t            = logic [AWADDR_BITS-1:0],
 
             parameter   int                             AXI4S_BYTE_BITS     = 8,
+            parameter   type                            axi4s_byte_t        = logic [AXI4S_BYTE_BITS-1:0],
             parameter   int                             AXI4S_DATA_BITS     = 32,
+            parameter   type                            axi4s_data_t        = logic [AXI4S_DATA_BITS-1:0],
             parameter   int                             AXI4S_STRB_BITS     = AXI4S_DATA_BITS / AXI4S_BYTE_BITS,
+            parameter   type                            axi4s_strb_t        = logic [AXI4S_STRB_BITS-1:0],
 
             // control port(AXI4-Lite)
             parameter   bit                             AXI4L_ASYNC         = 1,
             parameter   int                             REGADR_BITS         = 8,
+            parameter   type                            regadr_t            = logic [REGADR_BITS-1:0],
 
             // write port(AXI4-Stream)
             parameter   bit                             AXI4S_ASYNC          = 1,
@@ -43,61 +48,81 @@ module jelly3_dma_stream_write
             
             // レジスタ構成など
             parameter   int                             INDEX_BITS           = 1,
+            parameter   type                            index_t              = logic [INDEX_BITS-1:0],
             parameter   bit                             AWLEN_OFFSET         = 1'b1,
             parameter   int                             AWLEN0_BITS          = 32,
+            parameter   type                            awlen0_t             = logic [AWLEN0_BITS-1:0],
             parameter   int                             AWLEN1_BITS          = 32,
+            parameter   type                            awlen1_t             = logic [AWLEN1_BITS-1:0],
             parameter   int                             AWLEN2_BITS          = 32,
+            parameter   type                            awlen2_t             = logic [AWLEN2_BITS-1:0],
             parameter   int                             AWLEN3_BITS          = 32,
+            parameter   type                            awlen3_t             = logic [AWLEN3_BITS-1:0],
             parameter   int                             AWLEN4_BITS          = 32,
+            parameter   type                            awlen4_t             = logic [AWLEN4_BITS-1:0],
             parameter   int                             AWLEN5_BITS          = 32,
+            parameter   type                            awlen5_t             = logic [AWLEN5_BITS-1:0],
             parameter   int                             AWLEN6_BITS          = 32,
+            parameter   type                            awlen6_t             = logic [AWLEN6_BITS-1:0],
             parameter   int                             AWLEN7_BITS          = 32,
+            parameter   type                            awlen7_t             = logic [AWLEN7_BITS-1:0],
             parameter   int                             AWLEN8_BITS          = 32,
+            parameter   type                            awlen8_t             = logic [AWLEN8_BITS-1:0],
             parameter   int                             AWLEN9_BITS          = 32,
+            parameter   type                            awlen9_t             = logic [AWLEN9_BITS-1:0],
             parameter   int                             AWSTEP1_BITS         = AWADDR_BITS,
+            parameter   type                            awstep1_t            = logic [AWSTEP1_BITS-1:0],
             parameter   int                             AWSTEP2_BITS         = AWADDR_BITS,
+            parameter   type                            awstep2_t            = logic [AWSTEP2_BITS-1:0],
             parameter   int                             AWSTEP3_BITS         = AWADDR_BITS,
+            parameter   type                            awstep3_t            = logic [AWSTEP3_BITS-1:0],
             parameter   int                             AWSTEP4_BITS         = AWADDR_BITS,
+            parameter   type                            awstep4_t            = logic [AWSTEP4_BITS-1:0],
             parameter   int                             AWSTEP5_BITS         = AWADDR_BITS,
+            parameter   type                            awstep5_t            = logic [AWSTEP5_BITS-1:0],
             parameter   int                             AWSTEP6_BITS         = AWADDR_BITS,
+            parameter   type                            awstep6_t            = logic [AWSTEP6_BITS-1:0],
             parameter   int                             AWSTEP7_BITS         = AWADDR_BITS,
+            parameter   type                            awstep7_t            = logic [AWSTEP7_BITS-1:0],
             parameter   int                             AWSTEP8_BITS         = AWADDR_BITS,
+            parameter   type                            awstep8_t            = logic [AWSTEP8_BITS-1:0],
             parameter   int                             AWSTEP9_BITS         = AWADDR_BITS,
+            parameter   type                            awstep9_t            = logic [AWSTEP9_BITS-1:0],
 
             
             // レジスタ初期値
             parameter   bit     [3:0]                   INIT_CTL_CONTROL     = 4'b0000,
             parameter   bit     [0:0]                   INIT_IRQ_ENABLE      = 1'b0,
-            parameter   bit     [AWADDR_BITS-1:0]       INIT_PARAM_AWADDR    = 0,
-            parameter   bit     [AWADDR_BITS-1:0]       INIT_PARAM_AWOFFSET  = 0,
+            parameter   awaddr_t                        INIT_PARAM_AWADDR    = 0,
+            parameter   awaddr_t                        INIT_PARAM_AWOFFSET  = 0,
             parameter   int                             INIT_PARAM_AWLEN_MAX = 0,
-            parameter   bit     [AWLEN0_BITS-1:0]       INIT_PARAM_AWLEN0    = 0,
+            parameter   awlen0_t                        INIT_PARAM_AWLEN0    = 0,
 //          parameter   bit     [AWSTEP0_BITS-1:0]      INIT_PARAM_AWSTEP0   = 0,
-            parameter   bit     [AWLEN1_BITS-1:0]       INIT_PARAM_AWLEN1    = 0,
-            parameter   bit     [AWSTEP1_BITS-1:0]      INIT_PARAM_AWSTEP1   = 0,
-            parameter   bit     [AWLEN2_BITS-1:0]       INIT_PARAM_AWLEN2    = 0,
-            parameter   bit     [AWSTEP2_BITS-1:0]      INIT_PARAM_AWSTEP2   = 0,
-            parameter   bit     [AWLEN3_BITS-1:0]       INIT_PARAM_AWLEN3    = 0,
-            parameter   bit     [AWSTEP3_BITS-1:0]      INIT_PARAM_AWSTEP3   = 0,
-            parameter   bit     [AWLEN4_BITS-1:0]       INIT_PARAM_AWLEN4    = 0,
-            parameter   bit     [AWSTEP4_BITS-1:0]      INIT_PARAM_AWSTEP4   = 0,
-            parameter   bit     [AWLEN5_BITS-1:0]       INIT_PARAM_AWLEN5    = 0,
-            parameter   bit     [AWSTEP5_BITS-1:0]      INIT_PARAM_AWSTEP5   = 0,
-            parameter   bit     [AWLEN6_BITS-1:0]       INIT_PARAM_AWLEN6    = 0,
-            parameter   bit     [AWSTEP6_BITS-1:0]      INIT_PARAM_AWSTEP6   = 0,
-            parameter   bit     [AWLEN7_BITS-1:0]       INIT_PARAM_AWLEN7    = 0,
-            parameter   bit     [AWSTEP7_BITS-1:0]      INIT_PARAM_AWSTEP7   = 0,
-            parameter   bit     [AWLEN8_BITS-1:0]       INIT_PARAM_AWLEN8    = 0,
-            parameter   bit     [AWSTEP8_BITS-1:0]      INIT_PARAM_AWSTEP8   = 0,
-            parameter   bit     [AWLEN9_BITS-1:0]       INIT_PARAM_AWLEN9    = 0,
-            parameter   bit     [AWSTEP9_BITS-1:0]      INIT_PARAM_AWSTEP9   = 0,
+            parameter   awlen1_t                        INIT_PARAM_AWLEN1    = 0,
+            parameter   awstep1_t                       INIT_PARAM_AWSTEP1   = 0,
+            parameter   awlen2_t                        INIT_PARAM_AWLEN2    = 0,
+            parameter   awstep2_t                       INIT_PARAM_AWSTEP2   = 0,
+            parameter   awlen3_t                        INIT_PARAM_AWLEN3    = 0,
+            parameter   awstep3_t                       INIT_PARAM_AWSTEP3   = 0,
+            parameter   awlen4_t                        INIT_PARAM_AWLEN4    = 0,
+            parameter   awstep4_t                       INIT_PARAM_AWSTEP4   = 0,
+            parameter   awlen5_t                        INIT_PARAM_AWLEN5    = 0,
+            parameter   awstep5_t                       INIT_PARAM_AWSTEP5   = 0,
+            parameter   awlen6_t                        INIT_PARAM_AWLEN6    = 0,
+            parameter   awstep6_t                       INIT_PARAM_AWSTEP6   = 0,
+            parameter   awlen7_t                        INIT_PARAM_AWLEN7    = 0,
+            parameter   awstep7_t                       INIT_PARAM_AWSTEP7   = 0,
+            parameter   awlen8_t                        INIT_PARAM_AWLEN8    = 0,
+            parameter   awstep8_t                       INIT_PARAM_AWSTEP8   = 0,
+            parameter   awlen9_t                        INIT_PARAM_AWLEN9    = 0,
+            parameter   awstep9_t                       INIT_PARAM_AWSTEP9   = 0,
 
             parameter   bit                             INIT_WSKIP_EN        = 1'b1,
             parameter   bit     [N-1:0]                 INIT_WDETECT_FIRST   = {N{1'b0}},
             parameter   bit     [N-1:0]                 INIT_WDETECT_LAST    = {N{1'b0}},
             parameter   bit                             INIT_WPADDING_EN     = 1'b1,
-            parameter   bit     [AXI4S_DATA_BITS-1:0]   INIT_WPADDING_DATA   = {AXI4S_DATA_BITS{1'b0}},
-            parameter   bit     [AXI4S_STRB_BITS-1:0]   INIT_WPADDING_STRB   = {AXI4S_STRB_BITS{1'b0}},
+            parameter   axi4s_data_t                    INIT_WPADDING_DATA   = {AXI4S_DATA_BITS{1'b0}},
+            parameter   axi4s_strb_t                    INIT_WPADDING_STRB   = {AXI4S_STRB_BITS{1'b0}},
             
             // 構成情報
             parameter                                   CORE_ID              = 32'h527a_0110,
@@ -108,6 +133,7 @@ module jelly3_dma_stream_write
             parameter   bit                             WDETECTOR_ENABLE     = 1,
             parameter   bit                             ALLOW_UNALIGNED      = 1,
             parameter   int                             CAPACITY_BITS        = 32,
+            parameter   type                            capacity_t           = logic [CAPACITY_BITS-1:0],
             parameter   int                             WFIFO_PTR_BITS       = 9,
             parameter                                   WFIFO_RAM_TYPE       = "block",
             parameter   bit                             WFIFO_LOW_DEALY      = 0,
@@ -169,7 +195,7 @@ module jelly3_dma_stream_write
 
             output  var logic                       buffer_request,
             output  var logic                       buffer_release,
-            input   var logic    [AWADDR_BITS-1:0]  buffer_addr
+            input   var awaddr_t                    buffer_addr
         );
     
     
@@ -177,7 +203,6 @@ module jelly3_dma_stream_write
     //  typedef
     // ---------------------------------
 
-    typedef logic   [REGADR_BITS-1:0]           regadr_t;
     typedef logic   [s_axi4l.DATA_BITS-1:0]     axi4l_data_t;
     
 
@@ -255,67 +280,67 @@ module jelly3_dma_stream_write
     // registers
     logic   [3:0]                   reg_ctl_control;    // bit[0]:enable, bit[1]:update, bit[2]:oneshot, bit[3]:auto_addr
     logic   [0:0]                   reg_ctl_status;
-    logic   [INDEX_BITS-1:0]        reg_ctl_index;
+    index_t                         reg_ctl_index;
     logic   [0:0]                   reg_irq_enable;
     logic   [0:0]                   reg_irq_status;
-    logic   [AWADDR_BITS-1:0]       reg_param_awaddr;
-    logic   [AWADDR_BITS-1:0]       reg_param_awoffset;
+    awaddr_t                        reg_param_awaddr;
+    awaddr_t                        reg_param_awoffset;
     logic   [m_axi4.LEN_BITS-1:0]   reg_param_awlen_max;
-    logic   [AWLEN0_BITS-1:0]       reg_param_awlen0;
+    awlen0_t                        reg_param_awlen0;
 //  logic   [AWSTEP0_BITS-1:0]      reg_param_awstep0;
-    logic   [AWLEN1_BITS-1:0]       reg_param_awlen1;
-    logic   [AWSTEP1_BITS-1:0]      reg_param_awstep1;
-    logic   [AWLEN2_BITS-1:0]       reg_param_awlen2;
-    logic   [AWSTEP2_BITS-1:0]      reg_param_awstep2;
-    logic   [AWLEN3_BITS-1:0]       reg_param_awlen3;
-    logic   [AWSTEP3_BITS-1:0]      reg_param_awstep3;
-    logic   [AWLEN4_BITS-1:0]       reg_param_awlen4;
-    logic   [AWSTEP4_BITS-1:0]      reg_param_awstep4;
-    logic   [AWLEN5_BITS-1:0]       reg_param_awlen5;
-    logic   [AWSTEP5_BITS-1:0]      reg_param_awstep5;
-    logic   [AWLEN6_BITS-1:0]       reg_param_awlen6;
-    logic   [AWSTEP6_BITS-1:0]      reg_param_awstep6;
-    logic   [AWLEN7_BITS-1:0]       reg_param_awlen7;
-    logic   [AWSTEP7_BITS-1:0]      reg_param_awstep7;
-    logic   [AWLEN8_BITS-1:0]       reg_param_awlen8;
-    logic   [AWSTEP8_BITS-1:0]      reg_param_awstep8;
-    logic   [AWLEN9_BITS-1:0]       reg_param_awlen9;
-    logic   [AWSTEP9_BITS-1:0]      reg_param_awstep9;
+    awlen1_t                        reg_param_awlen1;
+    awstep1_t                       reg_param_awstep1;
+    awlen2_t                        reg_param_awlen2;
+    awstep2_t                       reg_param_awstep2;
+    awlen3_t                        reg_param_awlen3;
+    awstep3_t                       reg_param_awstep3;
+    awlen4_t                        reg_param_awlen4;
+    awstep4_t                       reg_param_awstep4;
+    awlen5_t                        reg_param_awlen5;
+    awstep5_t                       reg_param_awstep5;
+    awlen6_t                        reg_param_awlen6;
+    awstep6_t                       reg_param_awstep6;
+    awlen7_t                        reg_param_awlen7;
+    awstep7_t                       reg_param_awstep7;
+    awlen8_t                        reg_param_awlen8;
+    awstep8_t                       reg_param_awstep8;
+    awlen9_t                        reg_param_awlen9;
+    awstep9_t                       reg_param_awstep9;
     logic                           reg_wskip_en;
     logic   [N-1:0]                 reg_wdetect_first;
     logic   [N-1:0]                 reg_wdetect_last;
     logic                           reg_wpadding_en;
-    logic   [AXI4S_DATA_BITS-1:0]   reg_wpadding_data;
-    logic   [AXI4S_STRB_BITS-1:0]   reg_wpadding_strb;
-    logic   [AWADDR_BITS-1:0]       reg_shadow_awaddr;
-    logic   [AWADDR_BITS-1:0]       reg_shadow_awoffset;
+    axi4s_data_t                    reg_wpadding_data;
+    axi4s_strb_t                    reg_wpadding_strb;
+    awaddr_t                        reg_shadow_awaddr;
+    awaddr_t                        reg_shadow_awoffset;
     logic   [m_axi4.LEN_BITS-1:0]   reg_shadow_awlen_max;
-    logic   [AWLEN0_BITS-1:0]       reg_shadow_awlen0;
+    awlen0_t                        reg_shadow_awlen0;
 //  logic   [AWSTEP0_BITS-1:0]      reg_shadow_awstep0;
-    logic   [AWLEN1_BITS-1:0]       reg_shadow_awlen1;
-    logic   [AWSTEP1_BITS-1:0]      reg_shadow_awstep1;
-    logic   [AWLEN2_BITS-1:0]       reg_shadow_awlen2;
-    logic   [AWSTEP2_BITS-1:0]      reg_shadow_awstep2;
-    logic   [AWLEN3_BITS-1:0]       reg_shadow_awlen3;
-    logic   [AWSTEP3_BITS-1:0]      reg_shadow_awstep3;
-    logic   [AWLEN4_BITS-1:0]       reg_shadow_awlen4;
-    logic   [AWSTEP4_BITS-1:0]      reg_shadow_awstep4;
-    logic   [AWLEN5_BITS-1:0]       reg_shadow_awlen5;
-    logic   [AWSTEP5_BITS-1:0]      reg_shadow_awstep5;
-    logic   [AWLEN6_BITS-1:0]       reg_shadow_awlen6;
-    logic   [AWSTEP6_BITS-1:0]      reg_shadow_awstep6;
-    logic   [AWLEN7_BITS-1:0]       reg_shadow_awlen7;
-    logic   [AWSTEP7_BITS-1:0]      reg_shadow_awstep7;
-    logic   [AWLEN8_BITS-1:0]       reg_shadow_awlen8;
-    logic   [AWSTEP8_BITS-1:0]      reg_shadow_awstep8;
-    logic   [AWLEN9_BITS-1:0]       reg_shadow_awlen9;
-    logic   [AWSTEP9_BITS-1:0]      reg_shadow_awstep9;
+    awlen1_t                        reg_shadow_awlen1;
+    awstep1_t                       reg_shadow_awstep1;
+    awlen2_t                        reg_shadow_awlen2;
+    awstep2_t                       reg_shadow_awstep2;
+    awlen3_t                        reg_shadow_awlen3;
+    awstep3_t                       reg_shadow_awstep3;
+    awlen4_t                        reg_shadow_awlen4;
+    awstep4_t                       reg_shadow_awstep4;
+    awlen5_t                        reg_shadow_awlen5;
+    awstep5_t                       reg_shadow_awstep5;
+    awlen6_t                        reg_shadow_awlen6;
+    awstep6_t                       reg_shadow_awstep6;
+    awlen7_t                        reg_shadow_awlen7;
+    awstep7_t                       reg_shadow_awstep7;
+    awlen8_t                        reg_shadow_awlen8;
+    awstep8_t                       reg_shadow_awstep8;
+    awlen9_t                        reg_shadow_awlen9;
+    awstep9_t                       reg_shadow_awstep9;
     
     logic                           sig_start;
     logic                           sig_end;
     assign sig_start = !reg_ctl_status && reg_ctl_control[0];
     
-    logic   [AWADDR_BITS-1:0]       reg_awaddr;
+    awaddr_t                        reg_awaddr;
     logic                           reg_awvalid;
     logic                           s_awready;
     
@@ -414,29 +439,29 @@ module jelly3_dma_stream_write
                 REGADR_IRQ_ENABLE:         reg_irq_enable       <=                      1'(write_mask(axi4l_data_t'(reg_irq_enable ),     s_axi4l.wdata, s_axi4l.wstrb));
                 REGADR_IRQ_CLR:            reg_irq_status       <= reg_irq_status &    1'(~write_mask(axi4l_data_t'(0),                   s_axi4l.wdata, s_axi4l.wstrb));
                 REGADR_IRQ_SET:            reg_irq_status       <= reg_irq_status |     1'(write_mask(axi4l_data_t'(0),                   s_axi4l.wdata, s_axi4l.wstrb));
-                REGADR_PARAM_AWADDR:       reg_param_awaddr     <=            AWADDR_BITS'(write_mask(axi4l_data_t'(reg_param_awaddr),    s_axi4l.wdata, s_axi4l.wstrb));
-                REGADR_PARAM_AWOFFSET:     reg_param_awoffset   <=            AWADDR_BITS'(write_mask(axi4l_data_t'(reg_param_awoffset),  s_axi4l.wdata, s_axi4l.wstrb));
+                REGADR_PARAM_AWADDR:       reg_param_awaddr     <=               awaddr_t'(write_mask(axi4l_data_t'(reg_param_awaddr),    s_axi4l.wdata, s_axi4l.wstrb));
+                REGADR_PARAM_AWOFFSET:     reg_param_awoffset   <=               awaddr_t'(write_mask(axi4l_data_t'(reg_param_awoffset),  s_axi4l.wdata, s_axi4l.wstrb));
                 REGADR_PARAM_AWLEN_MAX:    reg_param_awlen_max  <=        m_axi4.LEN_BITS'(write_mask(axi4l_data_t'(reg_param_awlen_max), s_axi4l.wdata, s_axi4l.wstrb));
-                REGADR_PARAM_AWLEN0:       reg_param_awlen0     <=            AWLEN0_BITS'(write_mask(axi4l_data_t'(reg_param_awlen0),    s_axi4l.wdata, s_axi4l.wstrb));
+                REGADR_PARAM_AWLEN0:       reg_param_awlen0     <=               awlen0_t'(write_mask(axi4l_data_t'(reg_param_awlen0),    s_axi4l.wdata, s_axi4l.wstrb));
 //              REGADR_PARAM_AWSTEP0:      reg_param_awstep0    <=                          write_mask(axi4l_data_t'(reg_param_awstep0),   s_axi4l.wdata, s_axi4l.wstrb));
-                REGADR_PARAM_AWLEN1:       reg_param_awlen1     <= (N > 1) ?  AWLEN1_BITS'(write_mask(axi4l_data_t'(reg_param_awlen1),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
-                REGADR_PARAM_AWSTEP1:      reg_param_awstep1    <= (N > 1) ? AWSTEP1_BITS'(write_mask(axi4l_data_t'(reg_param_awstep1),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
-                REGADR_PARAM_AWLEN2:       reg_param_awlen2     <= (N > 2) ?  AWLEN2_BITS'(write_mask(axi4l_data_t'(reg_param_awlen2),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
-                REGADR_PARAM_AWSTEP2:      reg_param_awstep2    <= (N > 2) ? AWSTEP2_BITS'(write_mask(axi4l_data_t'(reg_param_awstep2),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
-                REGADR_PARAM_AWLEN3:       reg_param_awlen3     <= (N > 3) ?  AWLEN3_BITS'(write_mask(axi4l_data_t'(reg_param_awlen3),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
-                REGADR_PARAM_AWSTEP3:      reg_param_awstep3    <= (N > 3) ? AWSTEP3_BITS'(write_mask(axi4l_data_t'(reg_param_awstep3),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
-                REGADR_PARAM_AWLEN4:       reg_param_awlen4     <= (N > 4) ?  AWLEN4_BITS'(write_mask(axi4l_data_t'(reg_param_awlen4),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
-                REGADR_PARAM_AWSTEP4:      reg_param_awstep4    <= (N > 4) ? AWSTEP4_BITS'(write_mask(axi4l_data_t'(reg_param_awstep4),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
-                REGADR_PARAM_AWLEN5:       reg_param_awlen5     <= (N > 5) ?  AWLEN5_BITS'(write_mask(axi4l_data_t'(reg_param_awlen5),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
-                REGADR_PARAM_AWSTEP5:      reg_param_awstep5    <= (N > 5) ? AWSTEP5_BITS'(write_mask(axi4l_data_t'(reg_param_awstep5),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
-                REGADR_PARAM_AWLEN6:       reg_param_awlen6     <= (N > 6) ?  AWLEN6_BITS'(write_mask(axi4l_data_t'(reg_param_awlen6),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
-                REGADR_PARAM_AWSTEP6:      reg_param_awstep6    <= (N > 6) ? AWSTEP6_BITS'(write_mask(axi4l_data_t'(reg_param_awstep6),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
-                REGADR_PARAM_AWLEN7:       reg_param_awlen7     <= (N > 7) ?  AWLEN7_BITS'(write_mask(axi4l_data_t'(reg_param_awlen7),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
-                REGADR_PARAM_AWSTEP7:      reg_param_awstep7    <= (N > 7) ? AWSTEP7_BITS'(write_mask(axi4l_data_t'(reg_param_awstep7),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
-                REGADR_PARAM_AWLEN8:       reg_param_awlen8     <= (N > 8) ?  AWLEN8_BITS'(write_mask(axi4l_data_t'(reg_param_awlen8),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
-                REGADR_PARAM_AWSTEP8:      reg_param_awstep8    <= (N > 8) ? AWSTEP8_BITS'(write_mask(axi4l_data_t'(reg_param_awstep8),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
-                REGADR_PARAM_AWLEN9:       reg_param_awlen9     <= (N > 9) ?  AWLEN9_BITS'(write_mask(axi4l_data_t'(reg_param_awlen9),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
-                REGADR_PARAM_AWSTEP9:      reg_param_awstep9    <= (N > 9) ? AWSTEP9_BITS'(write_mask(axi4l_data_t'(reg_param_awstep9),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWLEN1:       reg_param_awlen1     <= (N > 1) ?     awlen1_t'(write_mask(axi4l_data_t'(reg_param_awlen1),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWSTEP1:      reg_param_awstep1    <= (N > 1) ?    awstep1_t'(write_mask(axi4l_data_t'(reg_param_awstep1),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWLEN2:       reg_param_awlen2     <= (N > 2) ?     awlen2_t'(write_mask(axi4l_data_t'(reg_param_awlen2),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWSTEP2:      reg_param_awstep2    <= (N > 2) ?    awstep2_t'(write_mask(axi4l_data_t'(reg_param_awstep2),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWLEN3:       reg_param_awlen3     <= (N > 3) ?     awlen3_t'(write_mask(axi4l_data_t'(reg_param_awlen3),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWSTEP3:      reg_param_awstep3    <= (N > 3) ?    awstep3_t'(write_mask(axi4l_data_t'(reg_param_awstep3),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWLEN4:       reg_param_awlen4     <= (N > 4) ?     awlen4_t'(write_mask(axi4l_data_t'(reg_param_awlen4),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWSTEP4:      reg_param_awstep4    <= (N > 4) ?    awstep4_t'(write_mask(axi4l_data_t'(reg_param_awstep4),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWLEN5:       reg_param_awlen5     <= (N > 5) ?     awlen5_t'(write_mask(axi4l_data_t'(reg_param_awlen5),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWSTEP5:      reg_param_awstep5    <= (N > 5) ?    awstep5_t'(write_mask(axi4l_data_t'(reg_param_awstep5),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWLEN6:       reg_param_awlen6     <= (N > 6) ?     awlen6_t'(write_mask(axi4l_data_t'(reg_param_awlen6),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWSTEP6:      reg_param_awstep6    <= (N > 6) ?    awstep6_t'(write_mask(axi4l_data_t'(reg_param_awstep6),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWLEN7:       reg_param_awlen7     <= (N > 7) ?     awlen7_t'(write_mask(axi4l_data_t'(reg_param_awlen7),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWSTEP7:      reg_param_awstep7    <= (N > 7) ?    awstep7_t'(write_mask(axi4l_data_t'(reg_param_awstep7),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWLEN8:       reg_param_awlen8     <= (N > 8) ?     awlen8_t'(write_mask(axi4l_data_t'(reg_param_awlen8),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWSTEP8:      reg_param_awstep8    <= (N > 8) ?    awstep8_t'(write_mask(axi4l_data_t'(reg_param_awstep8),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWLEN9:       reg_param_awlen9     <= (N > 9) ?     awlen9_t'(write_mask(axi4l_data_t'(reg_param_awlen9),    s_axi4l.wdata, s_axi4l.wstrb)) : 0;
+                REGADR_PARAM_AWSTEP9:      reg_param_awstep9    <= (N > 9) ?    awstep9_t'(write_mask(axi4l_data_t'(reg_param_awstep9),   s_axi4l.wdata, s_axi4l.wstrb)) : 0;
                 default: ;
                 endcase
                 
@@ -446,8 +471,8 @@ module jelly3_dma_stream_write
                 REGADR_WDETECT_FIRST:      reg_wdetect_first    <=               N'(write_mask(axi4l_data_t'(reg_wdetect_first), s_axi4l.wdata, s_axi4l.wstrb));
                 REGADR_WDETECT_LAST:       reg_wdetect_last     <=               N'(write_mask(axi4l_data_t'(reg_wdetect_last),  s_axi4l.wdata, s_axi4l.wstrb));
                 REGADR_WPADDING_EN:        reg_wpadding_en      <=               1'(write_mask(axi4l_data_t'(reg_wpadding_en),   s_axi4l.wdata, s_axi4l.wstrb));
-                REGADR_WPADDING_DATA:      reg_wpadding_data    <= AXI4S_DATA_BITS'(write_mask(axi4l_data_t'(reg_wpadding_data), s_axi4l.wdata, s_axi4l.wstrb));
-                REGADR_WPADDING_STRB:      reg_wpadding_strb    <= AXI4S_STRB_BITS'(write_mask(axi4l_data_t'(reg_wpadding_strb), s_axi4l.wdata, s_axi4l.wstrb));
+                REGADR_WPADDING_DATA:      reg_wpadding_data    <=    axi4s_data_t'(write_mask(axi4l_data_t'(reg_wpadding_data), s_axi4l.wdata, s_axi4l.wstrb));
+                REGADR_WPADDING_STRB:      reg_wpadding_strb    <=    axi4s_strb_t'(write_mask(axi4l_data_t'(reg_wpadding_strb), s_axi4l.wdata, s_axi4l.wstrb));
                 default: ;
                 endcase
                 end
@@ -624,8 +649,8 @@ module jelly3_dma_stream_write
     
     
     // read core
-    localparam LEN_MAX  = AWADDR_BITS;
-    localparam STEP_MAX = AWADDR_BITS;
+    localparam LEN_MAX  = $bits(awaddr_t);
+    localparam STEP_MAX = $bits(awaddr_t);
     
     wire    [10-1:0][LEN_MAX-1:0]       s_awlen;
     wire    [10-1:0][STEP_MAX-1:0]      s_awstep;
@@ -695,7 +720,8 @@ module jelly3_dma_stream_write
                 .WASYNC                 (AXI4S_ASYNC                ),
                 .BASYNC                 (AXI4L_ASYNC                ),
 
-                .BYTE_BITS              (AXI4S_BYTE_BITS            ),
+                .BYTE_BITS              ($bits(axi4s_byte_t)        ),
+                .byte_t                 (axi4s_byte_t               ),
                 .BYPASS_GATE            (BYPASS_GATE                ),
                 .BYPASS_ALIGN           (BYPASS_ALIGN               ),
                 .WDETECTOR_ENABLE       (WDETECTOR_ENABLE           ),
@@ -721,7 +747,8 @@ module jelly3_dma_stream_write
                 .S_AWLEN_BITS           (LEN_MAX                    ),
                 .S_AWLEN_OFFSET         (AWLEN_OFFSET               ),
 
-                .CAPACITY_BITS          (CAPACITY_BITS              ),
+                .CAPACITY_BITS          ($bits(capacity_t)          ),
+                .capacity_t             (capacity_t                 ),
                 .CONVERT_S_REG          (CONVERT_S_REG              ),
 
                 .WFIFO_PTR_BITS         (WFIFO_PTR_BITS             ),

@@ -18,12 +18,14 @@ module jelly3_dma_video_read
             // control port(AXI4-Lite)
             parameter   bit                             AXI4L_ASYNC           = 1,
             parameter   int                             REGADR_BITS           = 8,
+            parameter   type                            regadr_t              = logic [REGADR_BITS-1:0],
 
             // AXI4-Stream Video
             parameter   bit                             AXI4S_ASYNC           = 1,
 
             // AXI4 Memory
             parameter   int                             ADDR_BITS             = 49,
+            parameter   type                            addr_t                = logic [ADDR_BITS-1:0],
             parameter   int                             AXI4_ARID             = 0,
             parameter   bit     [0:0]                   AXI4_ARLOCK           = 1'b0,
             parameter   bit     [3:0]                   AXI4_ARCACHE          = 4'b0001,
@@ -34,24 +36,30 @@ module jelly3_dma_video_read
 
             // レジスタ構成など
             parameter   int                             INDEX_BITS            = 1,
+            parameter   type                            index_t               = logic [INDEX_BITS-1:0],
             parameter   bit                             SIZE_OFFSET           = 1'b1,
             parameter   int                             H_SIZE_BITS           = 12,
+            parameter   type                            h_size_t              = logic [H_SIZE_BITS-1:0],
             parameter   int                             V_SIZE_BITS           = 12,
+            parameter   type                            v_size_t              = logic [V_SIZE_BITS-1:0],
             parameter   int                             F_SIZE_BITS           = 8,
+            parameter   type                            f_size_t              = logic [F_SIZE_BITS-1:0],
             parameter   int                             LINE_STEP_BITS        = 16,
+            parameter   type                            line_step_t           = logic [LINE_STEP_BITS-1:0],
             parameter   int                             FRAME_STEP_BITS       = 32,
+            parameter   type                            frame_step_t          = logic [FRAME_STEP_BITS-1:0],
 
             // レジスタ初期値
             parameter   bit     [3:0]                   INIT_CTL_CONTROL      = 4'b0000,
             parameter   bit     [0:0]                   INIT_IRQ_ENABLE       = 1'b0,
-            parameter   bit     [ADDR_BITS-1:0]         INIT_PARAM_ADDR       = 0,
-            parameter   bit     [ADDR_BITS-1:0]         INIT_PARAM_OFFSET     = 0,
+            parameter   addr_t                          INIT_PARAM_ADDR       = 0,
+            parameter   addr_t                          INIT_PARAM_OFFSET     = 0,
             parameter   bit     [7:0]                   INIT_PARAM_ARLEN_MAX  = 0,
-            parameter   bit     [H_SIZE_BITS-1:0]       INIT_PARAM_H_SIZE     = 0,
-            parameter   bit     [V_SIZE_BITS-1:0]       INIT_PARAM_V_SIZE     = 0,
-            parameter   bit     [LINE_STEP_BITS-1:0]    INIT_PARAM_LINE_STEP  = 0,
-            parameter   bit     [F_SIZE_BITS-1:0]       INIT_PARAM_F_SIZE     = 0,
-            parameter   bit     [FRAME_STEP_BITS-1:0]   INIT_PARAM_FRAME_STEP = 0,
+            parameter   h_size_t                        INIT_PARAM_H_SIZE     = 0,
+            parameter   v_size_t                        INIT_PARAM_V_SIZE     = 0,
+            parameter   line_step_t                     INIT_PARAM_LINE_STEP  = 0,
+            parameter   f_size_t                        INIT_PARAM_F_SIZE     = 0,
+            parameter   frame_step_t                    INIT_PARAM_FRAME_STEP = 0,
 
             // 構成情報
             parameter                                   CORE_ID               = 32'h527a_0120,
@@ -60,6 +68,7 @@ module jelly3_dma_video_read
             parameter   bit                             BYPASS_ALIGN          = 0,
             parameter   bit                             ALLOW_UNALIGNED       = 1,
             parameter   int                             CAPACITY_BITS         = 32,
+            parameter   type                            capacity_t            = logic [CAPACITY_BITS-1:0],
             parameter   int                             RFIFO_PTR_BITS        = 9,
             parameter                                   RFIFO_RAM_TYPE        = "block",
             parameter   bit                             RFIFO_LOW_DEALY       = 0,
@@ -113,20 +122,22 @@ module jelly3_dma_video_read
 
             output  var logic                       buffer_request,
             output  var logic                       buffer_release,
-            input   var logic    [ADDR_BITS-1:0]    buffer_addr
+            input   var addr_t                      buffer_addr
         );
 
 
     jelly3_dma_stream_read
             #(
                 .N                      (3                      ),
-                .ARADDR_BITS            (ADDR_BITS              ),
+                .ARADDR_BITS            ($bits(addr_t)          ),
+                .araddr_t               (addr_t                 ),
 
                 .AXI4S_BYTE_BITS        (m_axi4s.BYTE_BITS      ),
                 .AXI4S_DATA_BITS        (m_axi4s.DATA_BITS      ),
 
                 .AXI4L_ASYNC            (AXI4L_ASYNC            ),
-                .REGADR_BITS            (REGADR_BITS            ),
+                .REGADR_BITS            ($bits(regadr_t)        ),
+                .regadr_t               (regadr_t               ),
 
                 .AXI4S_ASYNC            (AXI4S_ASYNC            ),
                 .AXI4S_VIDEO            (1'b1                   ),
@@ -140,13 +151,19 @@ module jelly3_dma_video_read
                 .AXI4_ARREGION          (AXI4_ARREGION          ),
                 .AXI4_ALIGN             (AXI4_ALIGN             ),
 
-                .INDEX_BITS             (INDEX_BITS             ),
+                .INDEX_BITS             ($bits(index_t)         ),
+                .index_t                (index_t                ),
                 .ARLEN_OFFSET           (SIZE_OFFSET            ),
-                .ARLEN0_BITS            (H_SIZE_BITS            ),
-                .ARLEN1_BITS            (V_SIZE_BITS            ),
-                .ARLEN2_BITS            (F_SIZE_BITS            ),
-                .ARSTEP1_BITS           (LINE_STEP_BITS         ),
-                .ARSTEP2_BITS           (FRAME_STEP_BITS        ),
+                .ARLEN0_BITS            ($bits(h_size_t)        ),
+                .arlen0_t               (h_size_t               ),
+                .ARLEN1_BITS            ($bits(v_size_t)        ),
+                .arlen1_t               (v_size_t               ),
+                .ARLEN2_BITS            ($bits(f_size_t)        ),
+                .arlen2_t               (f_size_t               ),
+                .ARSTEP1_BITS           ($bits(line_step_t)     ),
+                .arstep1_t              (line_step_t            ),
+                .ARSTEP2_BITS           ($bits(frame_step_t)    ),
+                .arstep2_t              (frame_step_t           ),
 
                 .INIT_CTL_CONTROL       (INIT_CTL_CONTROL       ),
                 .INIT_IRQ_ENABLE        (INIT_IRQ_ENABLE        ),
@@ -164,7 +181,8 @@ module jelly3_dma_video_read
                 .BYPASS_GATE            (BYPASS_GATE            ),
                 .BYPASS_ALIGN           (BYPASS_ALIGN           ),
                 .ALLOW_UNALIGNED        (ALLOW_UNALIGNED        ),
-                .CAPACITY_BITS          (CAPACITY_BITS          ),
+                .CAPACITY_BITS          ($bits(capacity_t)      ),
+                .capacity_t             (capacity_t             ),
                 .RFIFO_PTR_BITS         (RFIFO_PTR_BITS         ),
                 .RFIFO_RAM_TYPE         (RFIFO_RAM_TYPE         ),
                 .RFIFO_LOW_DEALY        (RFIFO_LOW_DEALY        ),
