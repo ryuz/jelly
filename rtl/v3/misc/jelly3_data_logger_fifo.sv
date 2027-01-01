@@ -69,34 +69,59 @@ module jelly3_data_logger_fifo
     assign fifo_m_timer = fifo_m_pack.timer;
     assign fifo_m_data  = fifo_m_pack.data ;
     
-    jelly2_fifo_generic_fwtf
+    logging_t   fifo_s_ff_pack  ;
+    logic       fifo_s_ff_valid ;
+    logic       fifo_s_ff_ready ;
+    jelly3_stream_ff
             #(
-                .ASYNC          (FIFO_ASYNC         ),
-                .DATA_WIDTH     ($bits(logging_t)   ),
-                .PTR_WIDTH      (FIFO_PTR_BITS      ),
-                .DOUT_REGS      (1                  ),
-                .RAM_TYPE       (FIFO_RAM_TYPE      ),
-                .LOW_DEALY      (0                  ),
-                .S_REGS         (1                  ),
-                .M_REGS         (1                  )
+                .DATA_BITS      ($bits(logging_t)   ),
+                .data_t         (logging_t          ),
+                .S_REG          (1'b1               ),
+                .M_REG          (1'b1               )
             )
-        u_fifo_generic_fwtf
+        u_stream_ff_s
             (
-                .s_reset        (reset              ),
-                .s_clk          (clk                ),
-                .s_cke          (cke                ),
+                .reset          (reset              ),
+                .clk            (clk                ),
+                .cke            (cke                ),
+
                 .s_data         (fifo_s_pack        ),
                 .s_valid        (s_valid            ),
                 .s_ready        (s_ready            ),
-                .s_free_count   (                   ),
+
+                .m_data         (fifo_s_ff_pack     ),
+                .m_valid        (fifo_s_ff_valid    ),
+                .m_ready        (fifo_s_ff_ready    )
+            );
+
+    jelly3_stream_fifo
+            #(
+                .ASYNC          (FIFO_ASYNC             ),
+                .PTR_BITS       (FIFO_PTR_BITS          ),
+                .SIZE_BITS      ($bits(fifo_size_t)     ),
+                .size_t         (fifo_size_t            ),
+                .DATA_BITS      ($bits(logging_t)       ),
+                .data_t         (logging_t              ),
+                .RAM_TYPE       (FIFO_RAM_TYPE          ),
+                .DOUT_REG       (1'b1                   )
+            )
+        u_stream_fifo
+            (
+                .s_reset        (reset                  ),
+                .s_clk          (clk                    ),
+                .s_cke          (cke                    ),
+                .s_data         (fifo_s_ff_pack         ),
+                .s_valid        (fifo_s_ff_valid        ),
+                .s_ready        (fifo_s_ff_ready        ),
+                .s_free_size    (                       ),
                 
-                .m_reset        (~s_axi4l.aresetn   ),
-                .m_clk          (s_axi4l.aclk       ),
-                .m_cke          (s_axi4l.aclken     ),
-                .m_data         (fifo_m_pack        ),
-                .m_valid        (fifo_m_valid       ),
-                .m_ready        (fifo_m_ready       ),
-                .m_data_count   (fifo_m_data_count  )
+                .m_reset        (~s_axi4l.aresetn       ),
+                .m_clk          (s_axi4l.aclk           ),
+                .m_cke          (s_axi4l.aclken         ),
+                .m_data         (fifo_m_pack            ),
+                .m_valid        (fifo_m_valid           ),
+                .m_ready        (fifo_m_ready           ),
+                .m_data_size    (fifo_m_data_count      )
             );
     
 

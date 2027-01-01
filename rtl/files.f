@@ -795,6 +795,8 @@ rtl/v3/library/jelly3_fifo_sync.sv
 rtl/v3/library/jelly3_histry_buffer_mem_rf.sv
 rtl/v3/library/jelly3_histry_buffer_mem_sdp.sv
 rtl/v3/library/jelly3_histry_buffer_mem.sv
+rtl/v3/library/jelly3_param_update_master.sv
+rtl/v3/library/jelly3_param_update_slave.sv
 rtl/v3/library/jelly3_pulse_async.sv
 rtl/v3/library/jelly3_ram_dualport.sv
 rtl/v3/library/jelly3_ram_simple_dualport.sv

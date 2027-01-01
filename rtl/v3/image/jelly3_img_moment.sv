@@ -136,21 +136,24 @@ module jelly3_img_moment
     assign core_moment.m01 = core_m01   ;
 
     // async transfer: core domain -> register domain (moment results)
-    jelly_data_async
+    jelly3_data_async
             #(
                 .ASYNC          (AXI4L_ASYNC            ),
-                .DATA_WIDTH     ($bits(moment_data_t)   )
+                .DATA_BITS      ($bits(moment_data_t)   ),
+                .data_t         (moment_data_t          )
             )
         u_data_async_moment
             (
                 .s_reset        (s_mat.reset            ),
                 .s_clk          (s_mat.clk              ),
+                .s_cke          (1'b1                   ),
                 .s_data         (core_moment            ),
                 .s_valid        (core_valid             ),
                 .s_ready        (                       ),
 
                 .m_reset        (~s_axi4l.aresetn       ),
                 .m_clk          (s_axi4l.aclk           ),
+                .m_cke          (1'b1                   ),
                 .m_data         (reg_moment             ),
                 .m_valid        (reg_moment_valid       ),
                 .m_ready        (reg_moment_ready       )
@@ -170,21 +173,24 @@ module jelly3_img_moment
     centroid_data_t     out_data    ;
     logic               out_valid   ;
 
-    jelly_data_async
+    jelly3_data_async
             #(
                 .ASYNC          (AXI4L_ASYNC            ),
-                .DATA_WIDTH     ($bits(centroid_data_t) )
+                .DATA_BITS      ($bits(centroid_data_t) ),
+                .data_t         (centroid_data_t        )
             )
         u_data_async_centroid
             (
                 .s_reset        (~s_axi4l.aresetn       ),
                 .s_clk          (s_axi4l.aclk           ),
+                .s_cke          (1'b1                   ),
                 .s_data         (reg_out_data           ),
                 .s_valid        (reg_out_valid          ),
                 .s_ready        (reg_out_ready          ),
 
                 .m_reset        (s_mat.reset            ),
                 .m_clk          (s_mat.clk              ),
+                .m_cke          (1'b1                   ),
                 .m_data         (out_data               ),
                 .m_valid        (out_valid              ),
                 .m_ready        (1'b1                   )

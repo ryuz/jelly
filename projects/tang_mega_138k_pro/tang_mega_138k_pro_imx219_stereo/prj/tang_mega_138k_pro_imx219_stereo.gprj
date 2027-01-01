@@ -23,6 +23,11 @@
         <File path="../rtl/pll_init.v" type="file.verilog" enable="1" />
         <File path="../../../../rtl/v1/library/jelly_param_update_master.v" type="file.verilog" enable="1" />
         <File path="../../../../rtl/v1/library/jelly_param_update_slave.v" type="file.verilog" enable="1" />
+        <File path="../../../../rtl/v3/library/jelly3_param_update_master.sv" type="file.verilog" enable="1" />
+        <File path="../../../../rtl/v3/library/jelly3_param_update_slave.sv" type="file.verilog" enable="1" />
+        <File path="../../../../rtl/v3/primitive/jelly3_cdc_single.sv" type="file.verilog" enable="1" />
+        <File path="../../../../rtl/v3/primitive/jelly3_cdc_gray.sv" type="file.verilog" enable="1" />
+        <File path="../../../../rtl/v3/primitive/jelly3_cdc_array_single.sv" type="file.verilog" enable="1" />
         <File path="../../../../rtl/v1/library/jelly_pipeline_control.v" type="file.verilog" enable="1" />
         <File path="../../../../rtl/v1/library/jelly_pipeline_insert_ff.v" type="file.verilog" enable="1" />
         <File path="../../../../rtl/v1/library/jelly_reset.v" type="file.verilog" enable="1" />
