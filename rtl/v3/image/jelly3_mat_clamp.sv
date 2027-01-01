@@ -77,15 +77,17 @@ module jelly3_mat_clamp
     logic           update_ack;
     index_t         ctl_index;
     
-    jelly_param_update_master
+    jelly3_param_update_master
             #(
-                .INDEX_WIDTH    ($bits(index_t))
+                .INDEX_BITS     ($bits(index_t)),
+                .index_t        (index_t       )
             )
         u_param_update_master
             (
                 .reset          (~s_axi4l.aresetn   ),
                 .clk            (s_axi4l.aclk       ),
                 .cke            (1'b1               ),
+                .src_clk        (s_mat.clk          ),
                 .in_index       (update_index       ),
                 .out_ack        (update_ack         ),
                 .out_index      (ctl_index          )
@@ -181,9 +183,10 @@ module jelly3_mat_clamp
     logic   update_en;
     assign  update_trig = (s_mat.valid & s_mat.row_first & s_mat.col_first);
     
-    jelly_param_update_slave
+    jelly3_param_update_slave
             #(
-                .INDEX_WIDTH    ($bits(index_t))
+                .INDEX_BITS     ($bits(index_t)),
+                .index_t        (index_t       )
             )
         u_param_update_slave
             (
@@ -192,6 +195,7 @@ module jelly3_mat_clamp
                 .cke            (s_mat.cke  ),
                 
                 .in_trigger     (update_trig        ),
+                .src_clk        (s_axi4l.aclk       ),
                 .in_update      (reg_ctl_control[1] ),
                 
                 .out_update     (update_en      ),

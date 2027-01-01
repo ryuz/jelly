@@ -104,6 +104,11 @@ VLOG_SOURCES += $(TOP_DIR)/rtl/v2/image/jelly2_axi4s_to_img_simple.sv
 VLOG_SOURCES += $(TOP_DIR)/rtl/v2/image/jelly2_img_to_axi4s.sv
 VLOG_SOURCES += $(TOP_DIR)/rtl/v1/library/jelly_param_update_master.v
 VLOG_SOURCES += $(TOP_DIR)/rtl/v1/library/jelly_param_update_slave.v
+VLOG_SOURCES += $(TOP_DIR)/rtl/v3/library/jelly3_param_update_master.sv
+VLOG_SOURCES += $(TOP_DIR)/rtl/v3/library/jelly3_param_update_slave.sv
+VLOG_SOURCES += $(TOP_DIR)/rtl/v3/primitive/jelly3_cdc_single.sv
+VLOG_SOURCES += $(TOP_DIR)/rtl/v3/primitive/jelly3_cdc_gray.sv
+VLOG_SOURCES += $(TOP_DIR)/rtl/v3/primitive/jelly3_cdc_array_single.sv
 
 VLOG_SOURCES += $(TOP_DIR)/rtl/v3/bus/jelly3_axi4s_fifo.sv
 VLOG_SOURCES += $(TOP_DIR)/rtl/v2/bus/jelly2_axi4s_fifo.sv
