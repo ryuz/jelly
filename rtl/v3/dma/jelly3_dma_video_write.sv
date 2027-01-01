@@ -17,12 +17,14 @@ module jelly3_dma_video_write
             // control port(AXI4-Lite)
             parameter   bit                             AXI4L_ASYNC         = 1,
             parameter   int                             REGADR_BITS         = 8,
+            parameter   type                            regadr_t            = logic [REGADR_BITS-1:0],
             
             // AXI4-Stream Video
             parameter   bit                             AXI4S_ASYNC          = 1,
             
             // AXI4 Memory
             parameter   int                             ADDR_BITS            = 49,
+            parameter   type                            addr_t               = logic [ADDR_BITS-1:0],
             parameter   int                             AXI4_AWID            = 0,
             parameter   bit     [0:0]                   AXI4_AWLOCK          = 1'b0,
             parameter   bit     [3:0]                   AXI4_AWCACHE         = 4'b0001,
@@ -33,24 +35,30 @@ module jelly3_dma_video_write
             
             // レジスタ構成など
             parameter   int                             INDEX_BITS           = 1,
+            parameter   type                            index_t              = logic [INDEX_BITS-1:0],
             parameter   bit                             SIZE_OFFSET          = 1'b1,
             parameter   int                             H_SIZE_BITS          = 12,
+            parameter   type                            h_size_t             = logic [H_SIZE_BITS-1:0],
             parameter   int                             V_SIZE_BITS          = 12,
+            parameter   type                            v_size_t             = logic [V_SIZE_BITS-1:0],
             parameter   int                             F_SIZE_BITS          = 8,
+            parameter   type                            f_size_t             = logic [F_SIZE_BITS-1:0],
             parameter   int                             LINE_STEP_BITS       = 16,
+            parameter   type                            line_step_t          = logic [LINE_STEP_BITS-1:0],
             parameter   int                             FRAME_STEP_BITS      = 32,
+            parameter   type                            frame_step_t         = logic [FRAME_STEP_BITS-1:0],
             
             // レジスタ初期値
             parameter   bit     [3:0]                   INIT_CTL_CONTROL      = 4'b0000,
             parameter   bit     [0:0]                   INIT_IRQ_ENABLE       = 1'b0,
-            parameter   bit     [ADDR_BITS-1:0]         INIT_PARAM_ADDR       = 0,
-            parameter   bit     [ADDR_BITS-1:0]         INIT_PARAM_OFFSET     = 0,
+            parameter   addr_t                          INIT_PARAM_ADDR       = 0,
+            parameter   addr_t                          INIT_PARAM_OFFSET     = 0,
             parameter   bit     [7:0]                   INIT_PARAM_AWLEN_MAX  = 0,
-            parameter   bit     [H_SIZE_BITS-1:0]       INIT_PARAM_H_SIZE     = 0,
-            parameter   bit     [V_SIZE_BITS-1:0]       INIT_PARAM_V_SIZE     = 0,
-            parameter   bit     [LINE_STEP_BITS-1:0]    INIT_PARAM_LINE_STEP  = 0,
-            parameter   bit     [F_SIZE_BITS-1:0]       INIT_PARAM_F_SIZE     = 0,
-            parameter   bit     [FRAME_STEP_BITS-1:0]   INIT_PARAM_FRAME_STEP = 0,
+            parameter   h_size_t                        INIT_PARAM_H_SIZE     = 0,
+            parameter   v_size_t                        INIT_PARAM_V_SIZE     = 0,
+            parameter   line_step_t                     INIT_PARAM_LINE_STEP  = 0,
+            parameter   f_size_t                        INIT_PARAM_F_SIZE     = 0,
+            parameter   frame_step_t                    INIT_PARAM_FRAME_STEP = 0,
             parameter   bit                             INIT_SKIP_EN          = 1'b1,
             parameter   bit     [2:0]                   INIT_DETECT_FIRST     = 3'b010,
             parameter   bit     [2:0]                   INIT_DETECT_LAST      = 3'b001,
@@ -67,6 +75,7 @@ module jelly3_dma_video_write
             parameter   bit                             DETECTOR_ENABLE       = 1,
             parameter   bit                             ALLOW_UNALIGNED       = 1,
             parameter   int                             CAPACITY_BITS         = 32,
+            parameter   type                            capacity_t            = logic [CAPACITY_BITS-1:0],
             parameter   int                             WFIFO_PTR_BITS        = 9,
             parameter                                   WFIFO_RAM_TYPE        = "block",
             parameter   bit                             WFIFO_LOW_DEALY       = 0,
@@ -126,21 +135,23 @@ module jelly3_dma_video_write
             
             output  var logic                       buffer_request,
             output  var logic                       buffer_release,
-            input   var logic    [ADDR_BITS-1:0]    buffer_addr
+            input   var addr_t                      buffer_addr
         );
     
     
     jelly3_dma_stream_write
             #(
                 .N                      (3                      ),
-                .AWADDR_BITS            (ADDR_BITS              ),
+                .AWADDR_BITS            ($bits(addr_t)          ),
+                .awaddr_t               (addr_t                 ),
                 
                 .AXI4S_BYTE_BITS        (s_axi4s.BYTE_BITS      ),
                 .AXI4S_DATA_BITS        (s_axi4s.DATA_BITS      ),
                 .AXI4S_STRB_BITS        (s_axi4s.STRB_BITS      ),
 
                 .AXI4L_ASYNC            (AXI4L_ASYNC            ),
-                .REGADR_BITS            (REGADR_BITS            ),
+                .REGADR_BITS            ($bits(regadr_t)        ),
+                .regadr_t               (regadr_t               ),
 
                 .AXI4S_ASYNC            (AXI4S_ASYNC            ),
                 .AXI4S_VIDEO            (1'b1                   ),
@@ -156,13 +167,19 @@ module jelly3_dma_video_write
                 .AXI4_AWREGION          (AXI4_AWREGION          ),
                 .AXI4_ALIGN             (AXI4_ALIGN             ),
                 
-                .INDEX_BITS             (INDEX_BITS             ),
+                .INDEX_BITS             ($bits(index_t)         ),
+                .index_t                (index_t                ),
                 .AWLEN_OFFSET           (SIZE_OFFSET            ),
-                .AWLEN0_BITS            (H_SIZE_BITS            ),
-                .AWLEN1_BITS            (V_SIZE_BITS            ),
-                .AWLEN2_BITS            (F_SIZE_BITS            ),
-                .AWSTEP1_BITS           (LINE_STEP_BITS         ),
-                .AWSTEP2_BITS           (FRAME_STEP_BITS        ),
+                .AWLEN0_BITS            ($bits(h_size_t)        ),
+                .awlen0_t               (h_size_t               ),
+                .AWLEN1_BITS            ($bits(v_size_t)        ),
+                .awlen1_t               (v_size_t               ),
+                .AWLEN2_BITS            ($bits(f_size_t)        ),
+                .awlen2_t               (f_size_t               ),
+                .AWSTEP1_BITS           ($bits(line_step_t)     ),
+                .awstep1_t              (line_step_t            ),
+                .AWSTEP2_BITS           ($bits(frame_step_t)    ),
+                .awstep2_t              (frame_step_t           ),
                 
                 .INIT_CTL_CONTROL       (INIT_CTL_CONTROL       ),
                 .INIT_IRQ_ENABLE        (INIT_IRQ_ENABLE        ),
@@ -189,7 +206,8 @@ module jelly3_dma_video_write
                 .WDETECTOR_CHANGE       (WDETECTOR_CHANGE       ),
                 .WDETECTOR_ENABLE       (DETECTOR_ENABLE        ),
                 .ALLOW_UNALIGNED        (ALLOW_UNALIGNED        ),
-                .CAPACITY_BITS          (CAPACITY_BITS          ),
+                .CAPACITY_BITS          ($bits(capacity_t)      ),
+                .capacity_t             (capacity_t             ),
                 .WFIFO_PTR_BITS         (WFIFO_PTR_BITS         ),
                 .WFIFO_RAM_TYPE         (WFIFO_RAM_TYPE         ),
                 .WFIFO_LOW_DEALY        (WFIFO_LOW_DEALY        ),

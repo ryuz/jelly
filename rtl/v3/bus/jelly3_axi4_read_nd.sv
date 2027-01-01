@@ -25,6 +25,7 @@ module jelly3_axi4_read_nd
             parameter   bit     CASYNC           = 1                ,
 
             parameter   int     BYTE_BITS        = 8                ,
+            parameter   type    byte_t           = logic [BYTE_BITS-1:0],
             parameter   bit     BYPASS_GATE      = 0                ,   // 互換用 (未使用)
             parameter   bit     BYPASS_ALIGN     = 0                ,
             parameter   bit     ALLOW_UNALIGNED  = 0                ,
@@ -33,7 +34,9 @@ module jelly3_axi4_read_nd
             parameter   bit     HAS_RLAST        = 1                ,
 
             parameter   int     ADDR_BITS        = 32               ,   // m_axi4.ADDR_BITS と一致させること
+            parameter   type    addr_t           = logic [ADDR_BITS-1:0],
             parameter   int     LEN_BITS         = 8                ,   // m_axi4.LEN_BITS と一致させること
+            parameter   type    len_t            = logic [LEN_BITS-1:0],
             parameter   int     AXI4_ALIGN       = 12               ,   // 2^12 = 4k が境界
             parameter   int     AXI4_ARID        = 0                ,
             parameter   bit     [0:0]   AXI4_ARLOCK   = 1'b0        ,
@@ -43,11 +46,15 @@ module jelly3_axi4_read_nd
             parameter   bit     [3:0]   AXI4_ARREGION = 4'b0000     ,
 
             parameter   int     S_RDATA_BITS     = 32               ,
+            parameter   type    s_rdata_t        = logic [S_RDATA_BITS-1:0],
             parameter   int     S_ARSTEP_BITS    = ADDR_BITS        ,
+            parameter   type    s_arstep_t       = logic [S_ARSTEP_BITS-1:0],
             parameter   int     S_ARLEN_BITS     = 12               ,
+            parameter   type    s_arlen_t        = logic [S_ARLEN_BITS-1:0],
             parameter   bit     S_ARLEN_OFFSET   = 1'b1             ,
 
             parameter   int     CAPACITY_BITS    = S_ARLEN_BITS     ,   // 内部キューイング用
+            parameter   type    capacity_t       = logic [CAPACITY_BITS-1:0],
 
             parameter   bit     CONVERT_S_REG    = 0                ,
 
@@ -88,16 +95,16 @@ module jelly3_axi4_read_nd
 
             input   var logic                                   s_arresetn      ,
             input   var logic                                   s_arclk         ,
-            input   var logic   [ADDR_BITS-1:0]                 s_araddr        ,
-            input   var logic   [LEN_BITS-1:0]                  s_arlen_max     ,
-            input   var logic   [N-1:0][S_ARSTEP_BITS-1:0]      s_arstep        ,   // step0は無視(連続アクセスのみ)
-            input   var logic   [N-1:0][S_ARLEN_BITS-1:0]       s_arlen         ,
+            input   var addr_t                                  s_araddr        ,
+            input   var len_t                                   s_arlen_max     ,
+            input   var s_arstep_t [N-1:0]                      s_arstep        ,   // step0は無視(連続アクセスのみ)
+            input   var s_arlen_t [N-1:0]                       s_arlen         ,
             input   var logic                                   s_arvalid       ,
             output  var logic                                   s_arready       ,
 
             input   var logic                                   s_rresetn       ,
             input   var logic                                   s_rclk          ,
-            output  var logic   [S_RDATA_BITS-1:0]              s_rdata         ,
+            output  var s_rdata_t                               s_rdata         ,
             output  var logic   [N-1:0]                         s_rfirst        ,
             output  var logic   [N-1:0]                         s_rlast         ,
             output  var logic                                   s_rvalid        ,
@@ -118,12 +125,7 @@ module jelly3_axi4_read_nd
     //  local parameter
     // ---------------------------------------------
 
-    localparam  type    addr_t   = logic    [ADDR_BITS-1:0];
-    localparam  type    axlen_t  = logic    [LEN_BITS-1:0];
-    localparam  type    step_t   = logic    [S_ARSTEP_BITS-1:0];
-    localparam  type    s_len_t  = logic    [S_ARLEN_BITS-1:0];
     localparam  type    flag_t   = logic    [N-1:0];
-    localparam  type    rdata_t  = logic    [S_RDATA_BITS-1:0];
 
     // r に first/last を付与するか
     localparam  bit     USE_RFLAG = HAS_RFIRST || HAS_RLAST;
@@ -139,9 +141,9 @@ module jelly3_axi4_read_nd
     // m_aclk 側にクロック載せ替え
     typedef struct packed {
         addr_t                  addr;
-        axlen_t                 len_max;
-        step_t  [N-1:0]         step;
-        s_len_t [N-1:0]         len;
+        len_t                   len_max;
+        s_arstep_t [N-1:0]      step;
+        s_arlen_t [N-1:0]       len;
     } ar_t;
 
     ar_t        arfifo_data;
@@ -180,8 +182,8 @@ module jelly3_axi4_read_nd
 
     // address generate
     typedef struct packed {
-        s_len_t     len;
-        axlen_t     len_max;
+        s_arlen_t   len;
+        len_t       len_max;
     } adrgen_user_t;
 
     addr_t          adrgen_addr;
@@ -196,9 +198,12 @@ module jelly3_axi4_read_nd
         jelly3_address_generator_nd
                 #(
                     .N                      (N-1                ),
-                    .ADDR_BITS              (ADDR_BITS          ),
-                    .STEP_BITS              (S_ARSTEP_BITS      ),
-                    .LEN_BITS               (S_ARLEN_BITS       ),
+                    .ADDR_BITS              ($bits(addr_t)      ),
+                    .addr_t                 (addr_t             ),
+                    .STEP_BITS              ($bits(s_arstep_t)  ),
+                    .step_t                 (s_arstep_t         ),
+                    .LEN_BITS               ($bits(s_arlen_t)   ),
+                    .len_t                  (s_arlen_t          ),
                     .LEN_OFFSET             (S_ARLEN_OFFSET     ),
                     .USER_BITS              ($bits(adrgen_user_t)),
                     .user_t                 (adrgen_user_t      ),
@@ -238,8 +243,8 @@ module jelly3_axi4_read_nd
     // コマンド分岐 (0:読み出しコア, 1:r フラグ, 2:c フラグ)
     typedef struct packed {
         addr_t      addr;
-        s_len_t     len;
-        axlen_t     len_max;
+        s_arlen_t   len;
+        len_t       len_max;
         flag_t      first;
         flag_t      last;
     } cmd_t;
@@ -273,7 +278,7 @@ module jelly3_axi4_read_nd
     //  1D read core
     // ---------------------------------------------
 
-    rdata_t     read_rdata;
+    s_rdata_t   read_rdata;
     logic       read_rfirst;
     logic       read_rlast;
     logic       read_rvalid;
@@ -287,14 +292,17 @@ module jelly3_axi4_read_nd
                 .ARASYNC                (0                      ),
                 .RASYNC                 (RASYNC                 ),
                 .CASYNC                 (CASYNC                 ),
-                .BYTE_BITS              (BYTE_BITS              ),
+                .BYTE_BITS              ($bits(byte_t)          ),
+                .byte_t                 (byte_t                 ),
                 .BYPASS_GATE            (0                      ),
                 .BYPASS_ALIGN           (BYPASS_ALIGN           ),
                 .ALLOW_UNALIGNED        (ALLOW_UNALIGNED        ),
                 .HAS_RFIRST             (HAS_RFIRST             ),
                 .HAS_RLAST              (USE_RFLAG              ),
-                .ADDR_BITS              (ADDR_BITS              ),
-                .LEN_BITS               (LEN_BITS               ),
+                .ADDR_BITS              ($bits(addr_t)          ),
+                .addr_t                 (addr_t                 ),
+                .LEN_BITS               ($bits(len_t)           ),
+                .len_t                  (len_t                  ),
                 .AXI4_ALIGN             (AXI4_ALIGN             ),
                 .AXI4_ARID              (AXI4_ARID              ),
                 .AXI4_ARLOCK            (AXI4_ARLOCK            ),
@@ -302,10 +310,13 @@ module jelly3_axi4_read_nd
                 .AXI4_ARPROT            (AXI4_ARPROT            ),
                 .AXI4_ARQOS             (AXI4_ARQOS             ),
                 .AXI4_ARREGION          (AXI4_ARREGION          ),
-                .S_RDATA_BITS           (S_RDATA_BITS           ),
-                .S_ARLEN_BITS           (S_ARLEN_BITS           ),
+                .S_RDATA_BITS           ($bits(s_rdata_t)       ),
+                .s_rdata_t              (s_rdata_t              ),
+                .S_ARLEN_BITS           ($bits(s_arlen_t)       ),
+                .s_arlen_t              (s_arlen_t              ),
                 .S_ARLEN_OFFSET         (S_ARLEN_OFFSET         ),
-                .CAPACITY_BITS          (CAPACITY_BITS          ),
+                .CAPACITY_BITS          ($bits(capacity_t)      ),
+                .capacity_t             (capacity_t             ),
                 .CONVERT_S_REG          (CONVERT_S_REG          ),
                 .RFIFO_PTR_BITS         (RFIFO_PTR_BITS         ),
                 .RFIFO_RAM_TYPE         (RFIFO_RAM_TYPE         ),
@@ -362,8 +373,8 @@ module jelly3_axi4_read_nd
                 #(
                     .FIRST_BITS         (N                  ),
                     .LAST_BITS          (N                  ),
-                    .USER_BITS          (S_RDATA_BITS       ),
-                    .user_t             (rdata_t            ),
+                    .USER_BITS          ($bits(s_rdata_t)   ),
+                    .user_t             (s_rdata_t          ),
                     .HAS_FIRST          (HAS_RFIRST         ),
                     .HAS_LAST           (HAS_RLAST          ),
                     .S_REG              (RACK_S_REG         ),

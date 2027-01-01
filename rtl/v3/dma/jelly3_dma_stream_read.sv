@@ -17,13 +17,17 @@ module jelly3_dma_stream_read
             // 基本設定
             parameter   int                             N                    = 2,
             parameter   int                             ARADDR_BITS          = 49,
+            parameter   type                            araddr_t             = logic [ARADDR_BITS-1:0],
 
             parameter   int                             AXI4S_BYTE_BITS      = 8,
+            parameter   type                            axi4s_byte_t         = logic [AXI4S_BYTE_BITS-1:0],
             parameter   int                             AXI4S_DATA_BITS      = 32,
+            parameter   type                            axi4s_data_t         = logic [AXI4S_DATA_BITS-1:0],
 
             // control port(AXI4-Lite)
             parameter   bit                             AXI4L_ASYNC          = 1,
             parameter   int                             REGADR_BITS          = 8,
+            parameter   type                            regadr_t             = logic [REGADR_BITS-1:0],
 
             // read port(AXI4-Stream)
             parameter   bit                             AXI4S_ASYNC          = 1,
@@ -41,52 +45,72 @@ module jelly3_dma_stream_read
 
             // レジスタ構成など
             parameter   int                             INDEX_BITS           = 1,
+            parameter   type                            index_t              = logic [INDEX_BITS-1:0],
             parameter   bit                             ARLEN_OFFSET         = 1'b1,
             parameter   int                             ARLEN0_BITS          = 32,
+            parameter   type                            arlen0_t             = logic [ARLEN0_BITS-1:0],
             parameter   int                             ARLEN1_BITS          = 32,
+            parameter   type                            arlen1_t             = logic [ARLEN1_BITS-1:0],
             parameter   int                             ARLEN2_BITS          = 32,
+            parameter   type                            arlen2_t             = logic [ARLEN2_BITS-1:0],
             parameter   int                             ARLEN3_BITS          = 32,
+            parameter   type                            arlen3_t             = logic [ARLEN3_BITS-1:0],
             parameter   int                             ARLEN4_BITS          = 32,
+            parameter   type                            arlen4_t             = logic [ARLEN4_BITS-1:0],
             parameter   int                             ARLEN5_BITS          = 32,
+            parameter   type                            arlen5_t             = logic [ARLEN5_BITS-1:0],
             parameter   int                             ARLEN6_BITS          = 32,
+            parameter   type                            arlen6_t             = logic [ARLEN6_BITS-1:0],
             parameter   int                             ARLEN7_BITS          = 32,
+            parameter   type                            arlen7_t             = logic [ARLEN7_BITS-1:0],
             parameter   int                             ARLEN8_BITS          = 32,
+            parameter   type                            arlen8_t             = logic [ARLEN8_BITS-1:0],
             parameter   int                             ARLEN9_BITS          = 32,
+            parameter   type                            arlen9_t             = logic [ARLEN9_BITS-1:0],
             parameter   int                             ARSTEP1_BITS         = ARADDR_BITS,
+            parameter   type                            arstep1_t            = logic [ARSTEP1_BITS-1:0],
             parameter   int                             ARSTEP2_BITS         = ARADDR_BITS,
+            parameter   type                            arstep2_t            = logic [ARSTEP2_BITS-1:0],
             parameter   int                             ARSTEP3_BITS         = ARADDR_BITS,
+            parameter   type                            arstep3_t            = logic [ARSTEP3_BITS-1:0],
             parameter   int                             ARSTEP4_BITS         = ARADDR_BITS,
+            parameter   type                            arstep4_t            = logic [ARSTEP4_BITS-1:0],
             parameter   int                             ARSTEP5_BITS         = ARADDR_BITS,
+            parameter   type                            arstep5_t            = logic [ARSTEP5_BITS-1:0],
             parameter   int                             ARSTEP6_BITS         = ARADDR_BITS,
+            parameter   type                            arstep6_t            = logic [ARSTEP6_BITS-1:0],
             parameter   int                             ARSTEP7_BITS         = ARADDR_BITS,
+            parameter   type                            arstep7_t            = logic [ARSTEP7_BITS-1:0],
             parameter   int                             ARSTEP8_BITS         = ARADDR_BITS,
+            parameter   type                            arstep8_t            = logic [ARSTEP8_BITS-1:0],
             parameter   int                             ARSTEP9_BITS         = ARADDR_BITS,
+            parameter   type                            arstep9_t            = logic [ARSTEP9_BITS-1:0],
 
             // レジスタ初期値
             parameter   bit     [3:0]                   INIT_CTL_CONTROL     = 4'b0000,
             parameter   bit     [0:0]                   INIT_IRQ_ENABLE      = 1'b0,
-            parameter   bit     [ARADDR_BITS-1:0]       INIT_PARAM_ARADDR    = 0,
-            parameter   bit     [ARADDR_BITS-1:0]       INIT_PARAM_AROFFSET  = 0,
+            parameter   araddr_t                        INIT_PARAM_ARADDR    = 0,
+            parameter   araddr_t                        INIT_PARAM_AROFFSET  = 0,
             parameter   int                             INIT_PARAM_ARLEN_MAX = 0,
-            parameter   bit     [ARLEN0_BITS-1:0]       INIT_PARAM_ARLEN0    = 0,
-            parameter   bit     [ARLEN1_BITS-1:0]       INIT_PARAM_ARLEN1    = 0,
-            parameter   bit     [ARSTEP1_BITS-1:0]      INIT_PARAM_ARSTEP1   = 0,
-            parameter   bit     [ARLEN2_BITS-1:0]       INIT_PARAM_ARLEN2    = 0,
-            parameter   bit     [ARSTEP2_BITS-1:0]      INIT_PARAM_ARSTEP2   = 0,
-            parameter   bit     [ARLEN3_BITS-1:0]       INIT_PARAM_ARLEN3    = 0,
-            parameter   bit     [ARSTEP3_BITS-1:0]      INIT_PARAM_ARSTEP3   = 0,
-            parameter   bit     [ARLEN4_BITS-1:0]       INIT_PARAM_ARLEN4    = 0,
-            parameter   bit     [ARSTEP4_BITS-1:0]      INIT_PARAM_ARSTEP4   = 0,
-            parameter   bit     [ARLEN5_BITS-1:0]       INIT_PARAM_ARLEN5    = 0,
-            parameter   bit     [ARSTEP5_BITS-1:0]      INIT_PARAM_ARSTEP5   = 0,
-            parameter   bit     [ARLEN6_BITS-1:0]       INIT_PARAM_ARLEN6    = 0,
-            parameter   bit     [ARSTEP6_BITS-1:0]      INIT_PARAM_ARSTEP6   = 0,
-            parameter   bit     [ARLEN7_BITS-1:0]       INIT_PARAM_ARLEN7    = 0,
-            parameter   bit     [ARSTEP7_BITS-1:0]      INIT_PARAM_ARSTEP7   = 0,
-            parameter   bit     [ARLEN8_BITS-1:0]       INIT_PARAM_ARLEN8    = 0,
-            parameter   bit     [ARSTEP8_BITS-1:0]      INIT_PARAM_ARSTEP8   = 0,
-            parameter   bit     [ARLEN9_BITS-1:0]       INIT_PARAM_ARLEN9    = 0,
-            parameter   bit     [ARSTEP9_BITS-1:0]      INIT_PARAM_ARSTEP9   = 0,
+            parameter   arlen0_t                        INIT_PARAM_ARLEN0    = 0,
+            parameter   arlen1_t                        INIT_PARAM_ARLEN1    = 0,
+            parameter   arstep1_t                       INIT_PARAM_ARSTEP1   = 0,
+            parameter   arlen2_t                        INIT_PARAM_ARLEN2    = 0,
+            parameter   arstep2_t                       INIT_PARAM_ARSTEP2   = 0,
+            parameter   arlen3_t                        INIT_PARAM_ARLEN3    = 0,
+            parameter   arstep3_t                       INIT_PARAM_ARSTEP3   = 0,
+            parameter   arlen4_t                        INIT_PARAM_ARLEN4    = 0,
+            parameter   arstep4_t                       INIT_PARAM_ARSTEP4   = 0,
+            parameter   arlen5_t                        INIT_PARAM_ARLEN5    = 0,
+            parameter   arstep5_t                       INIT_PARAM_ARSTEP5   = 0,
+            parameter   arlen6_t                        INIT_PARAM_ARLEN6    = 0,
+            parameter   arstep6_t                       INIT_PARAM_ARSTEP6   = 0,
+            parameter   arlen7_t                        INIT_PARAM_ARLEN7    = 0,
+            parameter   arstep7_t                       INIT_PARAM_ARSTEP7   = 0,
+            parameter   arlen8_t                        INIT_PARAM_ARLEN8    = 0,
+            parameter   arstep8_t                       INIT_PARAM_ARSTEP8   = 0,
+            parameter   arlen9_t                        INIT_PARAM_ARLEN9    = 0,
+            parameter   arstep9_t                       INIT_PARAM_ARSTEP9   = 0,
 
             // 構成情報
             parameter                                   CORE_ID              = 32'h527a_0120,
@@ -95,6 +119,7 @@ module jelly3_dma_stream_read
             parameter   bit                             BYPASS_ALIGN         = 0,
             parameter   bit                             ALLOW_UNALIGNED      = 1,
             parameter   int                             CAPACITY_BITS        = 32,
+            parameter   type                            capacity_t           = logic [CAPACITY_BITS-1:0],
             parameter   int                             RFIFO_PTR_BITS       = 9,
             parameter                                   RFIFO_RAM_TYPE       = "block",
             parameter   bit                             RFIFO_LOW_DEALY      = 0,
@@ -150,7 +175,7 @@ module jelly3_dma_stream_read
 
             output  var logic                       buffer_request,
             output  var logic                       buffer_release,
-            input   var logic    [ARADDR_BITS-1:0]  buffer_addr
+            input   var araddr_t                    buffer_addr
         );
 
 
@@ -158,7 +183,6 @@ module jelly3_dma_stream_read
     //  typedef
     // ---------------------------------
 
-    typedef logic   [REGADR_BITS-1:0]           regadr_t;
     typedef logic   [s_axi4l.DATA_BITS-1:0]     axi4l_data_t;
 
 
@@ -226,59 +250,59 @@ module jelly3_dma_stream_read
     // registers
     logic   [3:0]                   reg_ctl_control;    // bit[0]:enable, bit[1]:update, bit[2]:oneshot, bit[3]:auto_addr
     logic   [0:0]                   reg_ctl_status;
-    logic   [INDEX_BITS-1:0]        reg_ctl_index;
+    index_t                         reg_ctl_index;
     logic   [0:0]                   reg_irq_enable;
     logic   [0:0]                   reg_irq_status;
-    logic   [ARADDR_BITS-1:0]       reg_param_araddr;
-    logic   [ARADDR_BITS-1:0]       reg_param_aroffset;
+    araddr_t                        reg_param_araddr;
+    araddr_t                        reg_param_aroffset;
     logic   [m_axi4.LEN_BITS-1:0]   reg_param_arlen_max;
-    logic   [ARLEN0_BITS-1:0]       reg_param_arlen0;
-    logic   [ARLEN1_BITS-1:0]       reg_param_arlen1;
-    logic   [ARSTEP1_BITS-1:0]      reg_param_arstep1;
-    logic   [ARLEN2_BITS-1:0]       reg_param_arlen2;
-    logic   [ARSTEP2_BITS-1:0]      reg_param_arstep2;
-    logic   [ARLEN3_BITS-1:0]       reg_param_arlen3;
-    logic   [ARSTEP3_BITS-1:0]      reg_param_arstep3;
-    logic   [ARLEN4_BITS-1:0]       reg_param_arlen4;
-    logic   [ARSTEP4_BITS-1:0]      reg_param_arstep4;
-    logic   [ARLEN5_BITS-1:0]       reg_param_arlen5;
-    logic   [ARSTEP5_BITS-1:0]      reg_param_arstep5;
-    logic   [ARLEN6_BITS-1:0]       reg_param_arlen6;
-    logic   [ARSTEP6_BITS-1:0]      reg_param_arstep6;
-    logic   [ARLEN7_BITS-1:0]       reg_param_arlen7;
-    logic   [ARSTEP7_BITS-1:0]      reg_param_arstep7;
-    logic   [ARLEN8_BITS-1:0]       reg_param_arlen8;
-    logic   [ARSTEP8_BITS-1:0]      reg_param_arstep8;
-    logic   [ARLEN9_BITS-1:0]       reg_param_arlen9;
-    logic   [ARSTEP9_BITS-1:0]      reg_param_arstep9;
-    logic   [ARADDR_BITS-1:0]       reg_shadow_araddr;
-    logic   [ARADDR_BITS-1:0]       reg_shadow_aroffset;
+    arlen0_t                        reg_param_arlen0;
+    arlen1_t                        reg_param_arlen1;
+    arstep1_t                       reg_param_arstep1;
+    arlen2_t                        reg_param_arlen2;
+    arstep2_t                       reg_param_arstep2;
+    arlen3_t                        reg_param_arlen3;
+    arstep3_t                       reg_param_arstep3;
+    arlen4_t                        reg_param_arlen4;
+    arstep4_t                       reg_param_arstep4;
+    arlen5_t                        reg_param_arlen5;
+    arstep5_t                       reg_param_arstep5;
+    arlen6_t                        reg_param_arlen6;
+    arstep6_t                       reg_param_arstep6;
+    arlen7_t                        reg_param_arlen7;
+    arstep7_t                       reg_param_arstep7;
+    arlen8_t                        reg_param_arlen8;
+    arstep8_t                       reg_param_arstep8;
+    arlen9_t                        reg_param_arlen9;
+    arstep9_t                       reg_param_arstep9;
+    araddr_t                        reg_shadow_araddr;
+    araddr_t                        reg_shadow_aroffset;
     logic   [m_axi4.LEN_BITS-1:0]   reg_shadow_arlen_max;
-    logic   [ARLEN0_BITS-1:0]       reg_shadow_arlen0;
-    logic   [ARLEN1_BITS-1:0]       reg_shadow_arlen1;
-    logic   [ARSTEP1_BITS-1:0]      reg_shadow_arstep1;
-    logic   [ARLEN2_BITS-1:0]       reg_shadow_arlen2;
-    logic   [ARSTEP2_BITS-1:0]      reg_shadow_arstep2;
-    logic   [ARLEN3_BITS-1:0]       reg_shadow_arlen3;
-    logic   [ARSTEP3_BITS-1:0]      reg_shadow_arstep3;
-    logic   [ARLEN4_BITS-1:0]       reg_shadow_arlen4;
-    logic   [ARSTEP4_BITS-1:0]      reg_shadow_arstep4;
-    logic   [ARLEN5_BITS-1:0]       reg_shadow_arlen5;
-    logic   [ARSTEP5_BITS-1:0]      reg_shadow_arstep5;
-    logic   [ARLEN6_BITS-1:0]       reg_shadow_arlen6;
-    logic   [ARSTEP6_BITS-1:0]      reg_shadow_arstep6;
-    logic   [ARLEN7_BITS-1:0]       reg_shadow_arlen7;
-    logic   [ARSTEP7_BITS-1:0]      reg_shadow_arstep7;
-    logic   [ARLEN8_BITS-1:0]       reg_shadow_arlen8;
-    logic   [ARSTEP8_BITS-1:0]      reg_shadow_arstep8;
-    logic   [ARLEN9_BITS-1:0]       reg_shadow_arlen9;
-    logic   [ARSTEP9_BITS-1:0]      reg_shadow_arstep9;
+    arlen0_t                        reg_shadow_arlen0;
+    arlen1_t                        reg_shadow_arlen1;
+    arstep1_t                       reg_shadow_arstep1;
+    arlen2_t                        reg_shadow_arlen2;
+    arstep2_t                       reg_shadow_arstep2;
+    arlen3_t                        reg_shadow_arlen3;
+    arstep3_t                       reg_shadow_arstep3;
+    arlen4_t                        reg_shadow_arlen4;
+    arstep4_t                       reg_shadow_arstep4;
+    arlen5_t                        reg_shadow_arlen5;
+    arstep5_t                       reg_shadow_arstep5;
+    arlen6_t                        reg_shadow_arlen6;
+    arstep6_t                       reg_shadow_arstep6;
+    arlen7_t                        reg_shadow_arlen7;
+    arstep7_t                       reg_shadow_arstep7;
+    arlen8_t                        reg_shadow_arlen8;
+    arstep8_t                       reg_shadow_arstep8;
+    arlen9_t                        reg_shadow_arlen9;
+    arstep9_t                       reg_shadow_arstep9;
 
     logic                           sig_start;
     logic                           sig_end;
     assign sig_start = !reg_ctl_status && reg_ctl_control[0];
 
-    logic   [ARADDR_BITS-1:0]       reg_araddr;
+    araddr_t                        reg_araddr;
     logic                           reg_arvalid;
     logic                           s_arready;
 
@@ -366,28 +390,28 @@ module jelly3_dma_stream_read
                 REGADR_IRQ_ENABLE:         reg_irq_enable       <=                      1'(write_mask(axi4l_data_t'(reg_irq_enable ),     s_axi4l.wdata, s_axi4l.wstrb));
                 REGADR_IRQ_CLR:            reg_irq_status       <= reg_irq_status &    1'(~write_mask(axi4l_data_t'(0),                   s_axi4l.wdata, s_axi4l.wstrb));
                 REGADR_IRQ_SET:            reg_irq_status       <= reg_irq_status |     1'(write_mask(axi4l_data_t'(0),                   s_axi4l.wdata, s_axi4l.wstrb));
-                REGADR_PARAM_ARADDR:       reg_param_araddr     <=            ARADDR_BITS'(write_mask(axi4l_data_t'(reg_param_araddr),    s_axi4l.wdata, s_axi4l.wstrb));
-                REGADR_PARAM_AROFFSET:     reg_param_aroffset   <=            ARADDR_BITS'(write_mask(axi4l_data_t'(reg_param_aroffset),  s_axi4l.wdata, s_axi4l.wstrb));
+                REGADR_PARAM_ARADDR:       reg_param_araddr     <=               araddr_t'(write_mask(axi4l_data_t'(reg_param_araddr),    s_axi4l.wdata, s_axi4l.wstrb));
+                REGADR_PARAM_AROFFSET:     reg_param_aroffset   <=               araddr_t'(write_mask(axi4l_data_t'(reg_param_aroffset),  s_axi4l.wdata, s_axi4l.wstrb));
                 REGADR_PARAM_ARLEN_MAX:    reg_param_arlen_max  <=        m_axi4.LEN_BITS'(write_mask(axi4l_data_t'(reg_param_arlen_max), s_axi4l.wdata, s_axi4l.wstrb));
-                REGADR_PARAM_ARLEN0:       reg_param_arlen0     <=            ARLEN0_BITS'(write_mask(axi4l_data_t'(reg_param_arlen0),    s_axi4l.wdata, s_axi4l.wstrb));
-                REGADR_PARAM_ARLEN1:       reg_param_arlen1     <= (N > 1) ?  ARLEN1_BITS'(write_mask(axi4l_data_t'(reg_param_arlen1),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
-                REGADR_PARAM_ARSTEP1:      reg_param_arstep1    <= (N > 1) ? ARSTEP1_BITS'(write_mask(axi4l_data_t'(reg_param_arstep1),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
-                REGADR_PARAM_ARLEN2:       reg_param_arlen2     <= (N > 2) ?  ARLEN2_BITS'(write_mask(axi4l_data_t'(reg_param_arlen2),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
-                REGADR_PARAM_ARSTEP2:      reg_param_arstep2    <= (N > 2) ? ARSTEP2_BITS'(write_mask(axi4l_data_t'(reg_param_arstep2),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
-                REGADR_PARAM_ARLEN3:       reg_param_arlen3     <= (N > 3) ?  ARLEN3_BITS'(write_mask(axi4l_data_t'(reg_param_arlen3),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
-                REGADR_PARAM_ARSTEP3:      reg_param_arstep3    <= (N > 3) ? ARSTEP3_BITS'(write_mask(axi4l_data_t'(reg_param_arstep3),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
-                REGADR_PARAM_ARLEN4:       reg_param_arlen4     <= (N > 4) ?  ARLEN4_BITS'(write_mask(axi4l_data_t'(reg_param_arlen4),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
-                REGADR_PARAM_ARSTEP4:      reg_param_arstep4    <= (N > 4) ? ARSTEP4_BITS'(write_mask(axi4l_data_t'(reg_param_arstep4),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
-                REGADR_PARAM_ARLEN5:       reg_param_arlen5     <= (N > 5) ?  ARLEN5_BITS'(write_mask(axi4l_data_t'(reg_param_arlen5),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
-                REGADR_PARAM_ARSTEP5:      reg_param_arstep5    <= (N > 5) ? ARSTEP5_BITS'(write_mask(axi4l_data_t'(reg_param_arstep5),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
-                REGADR_PARAM_ARLEN6:       reg_param_arlen6     <= (N > 6) ?  ARLEN6_BITS'(write_mask(axi4l_data_t'(reg_param_arlen6),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
-                REGADR_PARAM_ARSTEP6:      reg_param_arstep6    <= (N > 6) ? ARSTEP6_BITS'(write_mask(axi4l_data_t'(reg_param_arstep6),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
-                REGADR_PARAM_ARLEN7:       reg_param_arlen7     <= (N > 7) ?  ARLEN7_BITS'(write_mask(axi4l_data_t'(reg_param_arlen7),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
-                REGADR_PARAM_ARSTEP7:      reg_param_arstep7    <= (N > 7) ? ARSTEP7_BITS'(write_mask(axi4l_data_t'(reg_param_arstep7),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
-                REGADR_PARAM_ARLEN8:       reg_param_arlen8     <= (N > 8) ?  ARLEN8_BITS'(write_mask(axi4l_data_t'(reg_param_arlen8),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
-                REGADR_PARAM_ARSTEP8:      reg_param_arstep8    <= (N > 8) ? ARSTEP8_BITS'(write_mask(axi4l_data_t'(reg_param_arstep8),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
-                REGADR_PARAM_ARLEN9:       reg_param_arlen9     <= (N > 9) ?  ARLEN9_BITS'(write_mask(axi4l_data_t'(reg_param_arlen9),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
-                REGADR_PARAM_ARSTEP9:      reg_param_arstep9    <= (N > 9) ? ARSTEP9_BITS'(write_mask(axi4l_data_t'(reg_param_arstep9),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARLEN0:       reg_param_arlen0     <=               arlen0_t'(write_mask(axi4l_data_t'(reg_param_arlen0),    s_axi4l.wdata, s_axi4l.wstrb));
+                REGADR_PARAM_ARLEN1:       reg_param_arlen1     <= (N > 1) ?     arlen1_t'(write_mask(axi4l_data_t'(reg_param_arlen1),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARSTEP1:      reg_param_arstep1    <= (N > 1) ?    arstep1_t'(write_mask(axi4l_data_t'(reg_param_arstep1),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARLEN2:       reg_param_arlen2     <= (N > 2) ?     arlen2_t'(write_mask(axi4l_data_t'(reg_param_arlen2),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARSTEP2:      reg_param_arstep2    <= (N > 2) ?    arstep2_t'(write_mask(axi4l_data_t'(reg_param_arstep2),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARLEN3:       reg_param_arlen3     <= (N > 3) ?     arlen3_t'(write_mask(axi4l_data_t'(reg_param_arlen3),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARSTEP3:      reg_param_arstep3    <= (N > 3) ?    arstep3_t'(write_mask(axi4l_data_t'(reg_param_arstep3),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARLEN4:       reg_param_arlen4     <= (N > 4) ?     arlen4_t'(write_mask(axi4l_data_t'(reg_param_arlen4),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARSTEP4:      reg_param_arstep4    <= (N > 4) ?    arstep4_t'(write_mask(axi4l_data_t'(reg_param_arstep4),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARLEN5:       reg_param_arlen5     <= (N > 5) ?     arlen5_t'(write_mask(axi4l_data_t'(reg_param_arlen5),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARSTEP5:      reg_param_arstep5    <= (N > 5) ?    arstep5_t'(write_mask(axi4l_data_t'(reg_param_arstep5),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARLEN6:       reg_param_arlen6     <= (N > 6) ?     arlen6_t'(write_mask(axi4l_data_t'(reg_param_arlen6),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARSTEP6:      reg_param_arstep6    <= (N > 6) ?    arstep6_t'(write_mask(axi4l_data_t'(reg_param_arstep6),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARLEN7:       reg_param_arlen7     <= (N > 7) ?     arlen7_t'(write_mask(axi4l_data_t'(reg_param_arlen7),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARSTEP7:      reg_param_arstep7    <= (N > 7) ?    arstep7_t'(write_mask(axi4l_data_t'(reg_param_arstep7),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARLEN8:       reg_param_arlen8     <= (N > 8) ?     arlen8_t'(write_mask(axi4l_data_t'(reg_param_arlen8),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARSTEP8:      reg_param_arstep8    <= (N > 8) ?    arstep8_t'(write_mask(axi4l_data_t'(reg_param_arstep8),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARLEN9:       reg_param_arlen9     <= (N > 9) ?     arlen9_t'(write_mask(axi4l_data_t'(reg_param_arlen9),    s_axi4l.wdata, s_axi4l.wstrb)) : '0;
+                REGADR_PARAM_ARSTEP9:      reg_param_arstep9    <= (N > 9) ?    arstep9_t'(write_mask(axi4l_data_t'(reg_param_arstep9),   s_axi4l.wdata, s_axi4l.wstrb)) : '0;
                 default: ;
                 endcase
             end
@@ -550,8 +574,8 @@ module jelly3_dma_stream_read
     //  read core
     // ---------------------------------
 
-    localparam LEN_MAX  = ARADDR_BITS;
-    localparam STEP_MAX = ARADDR_BITS;
+    localparam LEN_MAX  = $bits(araddr_t);
+    localparam STEP_MAX = $bits(araddr_t);
 
     logic   [10-1:0][LEN_MAX-1:0]       s_arlen;
     logic   [10-1:0][STEP_MAX-1:0]      s_arstep;
@@ -599,7 +623,8 @@ module jelly3_dma_stream_read
                 .RASYNC                 (AXI4S_ASYNC                ),
                 .CASYNC                 (AXI4L_ASYNC                ),
 
-                .BYTE_BITS              (AXI4S_BYTE_BITS            ),
+                .BYTE_BITS              ($bits(axi4s_byte_t)        ),
+                .byte_t                 (axi4s_byte_t               ),
                 .BYPASS_GATE            (BYPASS_GATE                ),
                 .BYPASS_ALIGN           (BYPASS_ALIGN               ),
                 .ALLOW_UNALIGNED        (ALLOW_UNALIGNED            ),
@@ -617,12 +642,14 @@ module jelly3_dma_stream_read
                 .AXI4_ARQOS             (AXI4_ARQOS                 ),
                 .AXI4_ARREGION          (AXI4_ARREGION              ),
 
-                .S_RDATA_BITS           (AXI4S_DATA_BITS            ),
+                .S_RDATA_BITS           ($bits(axi4s_data_t)        ),
+                .s_rdata_t              (axi4s_data_t               ),
                 .S_ARSTEP_BITS          (STEP_MAX                   ),
                 .S_ARLEN_BITS           (LEN_MAX                    ),
                 .S_ARLEN_OFFSET         (ARLEN_OFFSET               ),
 
-                .CAPACITY_BITS          (CAPACITY_BITS              ),
+                .CAPACITY_BITS          ($bits(capacity_t)          ),
+                .capacity_t             (capacity_t                 ),
                 .CONVERT_S_REG          (CONVERT_S_REG              ),
 
                 .RFIFO_PTR_BITS         (RFIFO_PTR_BITS             ),

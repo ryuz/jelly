@@ -15,8 +15,9 @@
 //  (s 側は back pressure を持たないので CAPACITY_BITS は溢れない大きさとすること)
 module jelly3_signal_transfer
         #(
-            parameter   bit     ASYNC         = 1   ,
-            parameter   int     CAPACITY_BITS = 8
+            parameter   bit     ASYNC         = 1                         ,
+            parameter   int     CAPACITY_BITS = 8                         ,
+            parameter   type    capacity_t    = logic [CAPACITY_BITS-1:0]
         )
         (
             input   var logic   s_reset ,
@@ -31,18 +32,18 @@ module jelly3_signal_transfer
             input   var logic   m_ready
         );
 
-    localparam  type    cap_t = logic [CAPACITY_BITS-1:0];
-
     // 回数を m 側へ
-    cap_t   issue_size  ;
+    capacity_t  issue_size  ;
     logic   issue_valid ;
 
     jelly3_capacity_async
             #(
                 .ASYNC                  (ASYNC          ),
-                .CAPACITY_BITS          (CAPACITY_BITS  ),
-                .REQUEST_BITS           (1              ),
-                .ISSUE_BITS             (CAPACITY_BITS  ),
+                .CAPACITY_BITS          ($bits(capacity_t)  ),
+                .capacity_t             (capacity_t         ),
+                .REQUEST_BITS           (1                  ),
+                .ISSUE_BITS             ($bits(capacity_t)  ),
+                .issue_t                (capacity_t         ),
                 .REQUEST_SIZE_OFFSET    (1'b1           ),
                 .ISSUE_SIZE_OFFSET      (1'b0           )
             )
@@ -65,7 +66,7 @@ module jelly3_signal_transfer
             );
 
     // m 側で 1 回ずつ払い出す
-    cap_t   reg_count;
+    capacity_t  reg_count;
     always_ff @(posedge m_clk) begin
         if ( m_reset ) begin
             reg_count <= '0;
@@ -73,7 +74,7 @@ module jelly3_signal_transfer
         else if ( m_cke ) begin
             reg_count <= reg_count
                         + (issue_valid         ? issue_size : '0)
-                        - cap_t'(m_valid && m_ready);
+                        - capacity_t'(m_valid && m_ready);
         end
     end
 
