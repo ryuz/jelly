@@ -754,6 +754,7 @@ JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/library/jelly3_stream_gate.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/library/jelly3_stream_gate_core.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/library/jelly3_stream_splitter.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/library/jelly3_stream_width_convert.sv
+JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/math/jelly3_fixed_matrix3x4.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/math/jelly3_integer_divider.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/math/jelly3_integer_multiplier.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/math/jelly3_lfsr.sv
