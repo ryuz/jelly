@@ -90,25 +90,22 @@ module jelly3_img_color_matrix_core
     logic   signed  [INTERNAL_BITS-1:0]     matrix_color2;
     logic                                   matrix_valid;
 
-    jelly_fixed_matrix3x4
+    jelly3_fixed_matrix3x4
             #(
-                .COEFF_INT_WIDTH        (COEFF_INT_BITS         ),
-                .COEFF_FRAC_WIDTH       (COEFF_FRAC_BITS        ),
-                .COEFF3_INT_WIDTH       (COEFF3_INT_BITS        ),
-                .COEFF3_FRAC_WIDTH      (COEFF3_FRAC_BITS       ),
+                .COEFF_INT_BITS         (COEFF_INT_BITS         ),
+                .COEFF_FRAC_BITS        (COEFF_FRAC_BITS        ),
+                .COEFF3_INT_BITS        (COEFF3_INT_BITS        ),
+                .COEFF3_FRAC_BITS       (COEFF3_FRAC_BITS       ),
 
-                .S_FIXED_INT_WIDTH      (CH_BITS+1              ),
-                .S_FIXED_FRAC_WIDTH     (0                      ),
+                .S_FIXED_INT_BITS       (CH_BITS+1              ),
+                .S_FIXED_FRAC_BITS      (0                      ),
 
-                .M_FIXED_INT_WIDTH      (INTERNAL_BITS          ),
-                .M_FIXED_FRAC_WIDTH     (0                      ),
+                .M_FIXED_INT_BITS       (INTERNAL_BITS          ),
+                .M_FIXED_FRAC_BITS      (0                      ),
 
-                .USER_WIDTH             (PACKED_USER_BITS       ),
+                .USER_BITS              (PACKED_USER_BITS       ),
 
                 .STATIC_COEFF           (STATIC_COEFF           ),
-
-                .MASTER_IN_REGS         (0                      ),
-                .MASTER_OUT_REGS        (0                      ),
 
                 .DEVICE                 (DEVICE                 )
             )
@@ -144,7 +141,6 @@ module jelly3_img_color_matrix_core
                 .s_fixed_y              (s_color1_signed        ),
                 .s_fixed_z              (s_color2_signed        ),
                 .s_valid                (s_img.valid            ),
-                .s_ready                (                       ),
 
                 .m_user                 ({
                                             matrix_user,
@@ -158,8 +154,7 @@ module jelly3_img_color_matrix_core
                 .m_fixed_x              (matrix_color0          ),
                 .m_fixed_y              (matrix_color1          ),
                 .m_fixed_z              (matrix_color2          ),
-                .m_valid                (matrix_valid           ),
-                .m_ready                (1'b1                   )
+                .m_valid                (matrix_valid           )
             );
 
 

@@ -818,6 +818,7 @@ rtl/v3/library/jelly3_stream_gate_core.sv
 rtl/v3/library/jelly3_stream_gate.sv
 rtl/v3/library/jelly3_stream_splitter.sv
 rtl/v3/library/jelly3_stream_width_convert.sv
+rtl/v3/math/jelly3_fixed_matrix3x4.sv
 rtl/v3/math/jelly3_lfsr.sv
 rtl/v3/math/jelly3_max_tree.sv
 rtl/v3/math/jelly3_sum_tree.sv
@@ -839,6 +840,7 @@ rtl/v3/model/jelly3_model_img_dump.sv
 rtl/v3/model/jelly3_model_img_m.sv
 rtl/v3/peripheral/jelly3_gpio.sv
 rtl/v3/peripheral/jelly3_i2c.sv
+rtl/v3/peripheral/jelly3_i2c_core.sv
 rtl/v3/peripheral/jelly3_system_control.sv
 rtl/v3/peripheral/jelly3_uart_core.sv
 rtl/v3/peripheral/jelly3_uart_rx.sv
