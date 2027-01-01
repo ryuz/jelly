@@ -345,6 +345,7 @@ module jelly2_axi4_read_nd
             #(
                 .ARASYNC                (0),
                 .RASYNC                 (RASYNC),
+                .CASYNC                 (CASYNC),
                 .BYTE_WIDTH             (BYTE_WIDTH),
                 .BYPASS_GATE            (0),
                 .BYPASS_ALIGN           (BYPASS_ALIGN),
@@ -472,7 +473,7 @@ module jelly2_axi4_read_nd
                 .S_REGS                 (0),
                 .M_REGS                 (0),
                 
-                .ASYNC                  (ARASYNC || RASYNC),
+                .ASYNC                  (RASYNC),            // m_aclk -> s_rclk
                 .FIFO_PTR_WIDTH         (CACKFIFO_PTR_WIDTH),
                 .FIFO_DOUT_REGS         (CACKFIFO_DOUT_REGS),
                 .FIFO_RAM_TYPE          (CACKFIFO_RAM_TYPE),
@@ -530,7 +531,7 @@ module jelly2_axi4_read_nd
                 .USER_WIDTH             (S_RDATA_WIDTH),
                 .HAS_FIRST              (HAS_S_RFIRST),
                 .HAS_LAST               (HAS_S_RLAST),
-                .ASYNC                  (ARASYNC || RASYNC),
+                .ASYNC                  (RASYNC),
                 .FIFO_PTR_WIDTH         (RACKFIFO_PTR_WIDTH),
                 .FIFO_DOUT_REGS         (RACKFIFO_DOUT_REGS),
                 .FIFO_RAM_TYPE          (RACKFIFO_RAM_TYPE),
@@ -582,7 +583,7 @@ module jelly2_axi4_read_nd
                 .USER_WIDTH             (0),
                 .HAS_FIRST              (1),
                 .HAS_LAST               (1),
-                .ASYNC                  (ARASYNC || RASYNC),
+                .ASYNC                  (CASYNC),            // m_aclk -> s_cclk
                 .FIFO_PTR_WIDTH         (CACKFIFO_PTR_WIDTH),
                 .FIFO_DOUT_REGS         (CACKFIFO_DOUT_REGS),
                 .FIFO_RAM_TYPE          (CACKFIFO_RAM_TYPE),

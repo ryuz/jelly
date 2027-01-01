@@ -19,12 +19,14 @@ SRCS += $(JELLY_TOP_DIR)/testbench/v3/bus/common/tb_axi4_rslave_checker.sv
 
 
 # test scenarios (name : verilator -G options)
-SCENARIOS  = async sync rready_full unaligned0 byte_addr rgb24 noflag
+SCENARIOS  = async sync casync_only arasync_only rready_full unaligned0 byte_addr rgb24 noflag
 SCENARIOS += cross_multi cross_multi_ua0 bus32
-SCENARIOS += v2_async v2_unaligned0
+SCENARIOS += v2_async v2_sync v2_casync_only v2_arasync_only v2_unaligned0
 
 G_async           =
 G_sync            = -GARASYNC=0 -GRASYNC=0 -GCASYNC=0
+G_casync_only     = -GARASYNC=0 -GRASYNC=0 -GCASYNC=1
+G_arasync_only    = -GARASYNC=1 -GRASYNC=0 -GCASYNC=0
 G_rready_full     = -GR_READY_RATE=100 -GC_READY_RATE=100
 G_unaligned0      = -GALLOW_UNALIGNED=0
 G_byte_addr       = -GBYTE_ADDR=1
@@ -40,6 +42,10 @@ G_bus32           = -GAXI4_DATA_WIDTH=32
 # v2 は aligned 時に s_rfirst/s_rlast を出さず, s_c もバースト単位で出るので検査しない
 G_v2_unaligned0      = -DJELLY_V2 $(G_unaligned0) -GCHECK_FLAGS=0 -GCHECK_COMPLETION=0
 G_v2_async           = -DJELLY_V2 $(G_async)
+G_v2_sync            = -DJELLY_V2 $(G_sync)
+# v2 は C 側 syncflag の ASYNC に CASYNC ではなく ARASYNC||RASYNC を使っていた
+G_v2_casync_only     = -DJELLY_V2 $(G_casync_only)
+G_v2_arasync_only    = -DJELLY_V2 $(G_arasync_only)
 # 期待 FAIL (旧実装の境界分割は 1 回のみ)
 G_v2_cross_multi_ua0 = -DJELLY_V2 $(G_cross_multi_ua0) -GCHECK_FLAGS=0 -GCHECK_COMPLETION=0
 
