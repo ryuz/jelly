@@ -155,6 +155,8 @@ module jelly3_dma_stream_write
             parameter   bit                             BACK_S_REG           = 0,
             parameter   bit                             BACK_M_REG           = 1,
             parameter   bit                             CONVERT_S_REG        = 0
+            // 注: *_LOW_DEALY と WFIFO/AWFIFO/BFIFO/SWFIFO/MBFIFO/WDATFIFO/BACKFIFO の *_S_REG/*_M_REG は
+            //     互換性のために残しているが, 現在の実装では使用していない
         )
         (
             input   var logic                       endian,
@@ -685,7 +687,7 @@ module jelly3_dma_stream_write
     end
 
 
-    jelly2_axi4_write_nd
+    jelly3_axi4_write_nd
             #(
                 .N                      (N                          ),
 
@@ -693,87 +695,60 @@ module jelly3_dma_stream_write
                 .WASYNC                 (AXI4S_ASYNC                ),
                 .BASYNC                 (AXI4L_ASYNC                ),
 
-                .BYTE_WIDTH             (AXI4S_BYTE_BITS            ),
+                .BYTE_BITS              (AXI4S_BYTE_BITS            ),
                 .BYPASS_GATE            (BYPASS_GATE                ),
                 .BYPASS_ALIGN           (BYPASS_ALIGN               ),
-                .AXI4_ALIGN             (AXI4_ALIGN                 ),
-                .ALLOW_UNALIGNED        (ALLOW_UNALIGNED            ),
                 .WDETECTOR_ENABLE       (WDETECTOR_ENABLE           ),
+                .ALLOW_UNALIGNED        (ALLOW_UNALIGNED            ),
 
                 .HAS_WSTRB              (AXI4S_USE_STRB             ),
                 .HAS_WFIRST             (USE_WFIRST                 ),
                 .HAS_WLAST              (AXI4S_USE_LAST             ),
 
-                .AXI4_ID_WIDTH          (m_axi4.ID_BITS             ),
-                .AXI4_ADDR_WIDTH        (m_axi4.ADDR_BITS           ),
-                .AXI4_DATA_SIZE         (AXI4_DATA_SIZE             ),
-                .AXI4_DATA_WIDTH        (m_axi4.DATA_BITS           ),
-                .AXI4_STRB_WIDTH        (m_axi4.STRB_BITS           ),
-                .AXI4_LEN_WIDTH         (m_axi4.LEN_BITS            ),
-                .AXI4_QOS_WIDTH         (m_axi4.QOS_BITS            ),
+                .ADDR_BITS              (m_axi4.ADDR_BITS           ),
+                .LEN_BITS               (m_axi4.LEN_BITS            ),
+                .AXI4_ALIGN             (AXI4_ALIGN                 ),
                 .AXI4_AWID              (AXI4_AWID                  ),
-                .AXI4_AWSIZE            (3'($clog2(m_axi4.STRB_BITS))),
-                .AXI4_AWBURST           (2'b01                      ),
                 .AXI4_AWLOCK            (AXI4_AWLOCK                ),
                 .AXI4_AWCACHE           (AXI4_AWCACHE               ),
                 .AXI4_AWPROT            (AXI4_AWPROT                ),
                 .AXI4_AWQOS             (AXI4_AWQOS                 ),
                 .AXI4_AWREGION          (AXI4_AWREGION              ),
-                .S_WDATA_WIDTH          (s_axi4s.DATA_BITS          ),
-                .S_WSTRB_WIDTH          (s_axi4s.STRB_BITS          ),
-                .S_AWSTEP_WIDTH         (STEP_MAX                   ),
-                .S_AWLEN_WIDTH          (LEN_MAX                    ),
+
+                .S_WDATA_BITS           (s_axi4s.DATA_BITS          ),
+                .S_WSTRB_BITS           (s_axi4s.STRB_BITS          ),
+                .S_AWSTEP_BITS          (STEP_MAX                   ),
+                .S_AWLEN_BITS           (LEN_MAX                    ),
                 .S_AWLEN_OFFSET         (AWLEN_OFFSET               ),
-                
-                .CAPACITY_WIDTH         (CAPACITY_BITS              ),
-                .CONVERT_S_REGS         (CONVERT_S_REG              ),
-                
-                .WFIFO_PTR_WIDTH        (WFIFO_PTR_BITS             ),
+
+                .CAPACITY_BITS          (CAPACITY_BITS              ),
+                .CONVERT_S_REG          (CONVERT_S_REG              ),
+
+                .WFIFO_PTR_BITS         (WFIFO_PTR_BITS             ),
                 .WFIFO_RAM_TYPE         (WFIFO_RAM_TYPE             ),
-                .WFIFO_LOW_DEALY        (WFIFO_LOW_DEALY            ),
-                .WFIFO_DOUT_REGS        (WFIFO_DOUT_REG             ),
-                .WFIFO_S_REGS           (WFIFO_S_REG                ),
-                .WFIFO_M_REGS           (WFIFO_M_REG                ),
-                .AWFIFO_PTR_WIDTH       (AWFIFO_PTR_BITS            ),
+                .WFIFO_DOUT_REG         (WFIFO_DOUT_REG             ),
+                .AWFIFO_PTR_BITS        (AWFIFO_PTR_BITS            ),
                 .AWFIFO_RAM_TYPE        (AWFIFO_RAM_TYPE            ),
-                .AWFIFO_LOW_DEALY       (AWFIFO_LOW_DEALY           ),
-                .AWFIFO_DOUT_REGS       (AWFIFO_DOUT_REG            ),
-                .AWFIFO_S_REGS          (AWFIFO_S_REG               ),
-                .AWFIFO_M_REGS          (AWFIFO_M_REG               ),
-                .BFIFO_PTR_WIDTH        (BFIFO_PTR_BITS             ),
+                .AWFIFO_DOUT_REG        (AWFIFO_DOUT_REG            ),
+                .BFIFO_PTR_BITS         (BFIFO_PTR_BITS             ),
                 .BFIFO_RAM_TYPE         (BFIFO_RAM_TYPE             ),
-                .BFIFO_LOW_DEALY        (BFIFO_LOW_DEALY            ),
-                .BFIFO_DOUT_REGS        (BFIFO_DOUT_REG             ),
-                .BFIFO_S_REGS           (BFIFO_S_REG                ),
-                .BFIFO_M_REGS           (BFIFO_M_REG                ),
-                .SWFIFOPTR_WIDTH        (SWFIFOPTR_BITS             ),
-                .SWFIFORAM_TYPE         (SWFIFORAM_TYPE             ),
-                .SWFIFOLOW_DEALY        (SWFIFOLOW_DEALY            ),
-                .SWFIFODOUT_REGS        (SWFIFODOUT_REG             ),
-                .SWFIFOS_REGS           (SWFIFOS_REG                ),
-                .SWFIFOM_REGS           (SWFIFOM_REG                ),
-                .MBFIFO_PTR_WIDTH       (MBFIFO_PTR_BITS            ),
+                .BFIFO_DOUT_REG         (BFIFO_DOUT_REG             ),
+                .SWFIFO_PTR_BITS        (SWFIFOPTR_BITS             ),
+                .SWFIFO_RAM_TYPE        (SWFIFORAM_TYPE             ),
+                .SWFIFO_DOUT_REG        (SWFIFODOUT_REG             ),
+                .MBFIFO_PTR_BITS        (MBFIFO_PTR_BITS            ),
                 .MBFIFO_RAM_TYPE        (MBFIFO_RAM_TYPE            ),
-                .MBFIFO_LOW_DEALY       (MBFIFO_LOW_DEALY           ),
-                .MBFIFO_DOUT_REGS       (MBFIFO_DOUT_REG            ),
-                .MBFIFO_S_REGS          (MBFIFO_S_REG               ),
-                .MBFIFO_M_REGS          (MBFIFO_M_REG               ),
-                .WDATFIFO_PTR_WIDTH     (WDATFIFO_PTR_BITS          ),
-                .WDATFIFO_DOUT_REGS     (WDATFIFO_DOUT_REG          ),
+                .MBFIFO_DOUT_REG        (MBFIFO_DOUT_REG            ),
+                .WDATFIFO_PTR_BITS      (WDATFIFO_PTR_BITS          ),
                 .WDATFIFO_RAM_TYPE      (WDATFIFO_RAM_TYPE          ),
-                .WDATFIFO_LOW_DEALY     (WDATFIFO_LOW_DEALY         ),
-                .WDATFIFO_S_REGS        (WDATFIFO_S_REG             ),
-                .WDATFIFO_M_REGS        (WDATFIFO_M_REG             ),
-                .WDAT_S_REGS            (WDAT_S_REG                 ),
-                .WDAT_M_REGS            (WDAT_M_REG                 ),
-                .BACKFIFO_PTR_WIDTH     (BACKFIFO_PTR_BITS          ),
-                .BACKFIFO_DOUT_REGS     (BACKFIFO_DOUT_REG          ),
+                .WDATFIFO_DOUT_REG      (WDATFIFO_DOUT_REG          ),
+                .WDAT_S_REG             (WDAT_S_REG                 ),
+                .WDAT_M_REG             (WDAT_M_REG                 ),
+                .BACKFIFO_PTR_BITS      (BACKFIFO_PTR_BITS          ),
                 .BACKFIFO_RAM_TYPE      (BACKFIFO_RAM_TYPE          ),
-                .BACKFIFO_LOW_DEALY     (BACKFIFO_LOW_DEALY         ),
-                .BACKFIFO_S_REGS        (BACKFIFO_S_REG             ),
-                .BACKFIFO_M_REGS        (BACKFIFO_M_REG             ),
-                .BACK_S_REGS            (BACK_S_REG                 ),
-                .BACK_M_REGS            (BACK_M_REG                 )
+                .BACKFIFO_DOUT_REG      (BACKFIFO_DOUT_REG          ),
+                .BACK_S_REG             (BACK_S_REG                 ),
+                .BACK_M_REG             (BACK_M_REG                 )
             )
         u_axi4_write_nd
             (
@@ -811,29 +786,7 @@ module jelly3_dma_stream_write
                 .s_bvalid               (s_bvalid                   ),
                 .s_bready               (s_bready                   ),
                 
-                .m_aresetn              (m_axi4.aresetn             ),
-                .m_aclk                 (m_axi4.aclk                ),
-                .m_axi4_awid            (m_axi4.awid                ),
-                .m_axi4_awaddr          (m_axi4.awaddr              ),
-                .m_axi4_awlen           (m_axi4.awlen               ),
-                .m_axi4_awsize          (m_axi4.awsize              ),
-                .m_axi4_awburst         (m_axi4.awburst             ),
-                .m_axi4_awlock          (m_axi4.awlock              ),
-                .m_axi4_awcache         (m_axi4.awcache             ),
-                .m_axi4_awprot          (m_axi4.awprot              ),
-                .m_axi4_awqos           (m_axi4.awqos               ),
-                .m_axi4_awregion        (m_axi4.awregion            ),
-                .m_axi4_awvalid         (m_axi4.awvalid             ),
-                .m_axi4_awready         (m_axi4.awready             ),
-                .m_axi4_wdata           (m_axi4.wdata               ),
-                .m_axi4_wstrb           (m_axi4.wstrb               ),
-                .m_axi4_wlast           (m_axi4.wlast               ),
-                .m_axi4_wvalid          (m_axi4.wvalid              ),
-                .m_axi4_wready          (m_axi4.wready              ),
-                .m_axi4_bid             (m_axi4.bid                 ),
-                .m_axi4_bresp           (m_axi4.bresp               ),
-                .m_axi4_bvalid          (m_axi4.bvalid              ),
-                .m_axi4_bready          (m_axi4.bready              )
+                .m_axi4                 (m_axi4                     )
             );
     
     assign s_bready = 1'b1;

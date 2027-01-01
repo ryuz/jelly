@@ -698,6 +698,8 @@ rtl/v3/bus/jelly3_axi4_to_axi4l.sv
 rtl/v3/bus/jelly3_axi4_to_bram_bridge.sv
 rtl/v3/bus/jelly3_axi4_to_bram_dp.sv
 rtl/v3/bus/jelly3_axi4_to_bram.sv
+rtl/v3/bus/jelly3_axi4_write.sv
+rtl/v3/bus/jelly3_axi4_write_nd.sv
 rtl/v3/bus/jelly3_bram_accessor.sv
 rtl/v3/bus/jelly3_bram_async.sv
 rtl/v3/bus/jelly3_bram_if.sv
@@ -796,6 +798,7 @@ rtl/v3/library/jelly3_ram_singleport.sv
 rtl/v3/library/jelly3_reset_async.sv
 rtl/v3/library/jelly3_reset_sync.sv
 rtl/v3/library/jelly3_skid_buffer.sv
+rtl/v3/library/jelly3_stream_add_syncflag.sv
 rtl/v3/library/jelly3_stream_auto_first.sv
 rtl/v3/library/jelly3_stream_broadcast.sv
 rtl/v3/library/jelly3_stream_delay.sv
