@@ -765,6 +765,7 @@ JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/misc/jelly3_axi4s_debug_monitor.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/misc/jelly3_data_logger_fifo.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/peripheral/jelly3_gpio.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/peripheral/jelly3_i2c.sv
+JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/peripheral/jelly3_i2c_core.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/peripheral/jelly3_system_control.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/peripheral/jelly3_uart.sv
 JELLY_SV_SOURCES += $(JELLY_TOP_DIR)/rtl/v3/peripheral/jelly3_uart_core.sv

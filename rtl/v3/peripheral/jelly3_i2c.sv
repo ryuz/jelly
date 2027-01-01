@@ -64,33 +64,35 @@ module jelly3_i2c
     logic           ack_status;
     logic           busy;
 
-    jelly_i2c_core
+    jelly3_i2c_core
             #(
-                .DIVIDER_WIDTH      ($bits(divider_t))
+                .DIVIDER_BITS       ($bits(divider_t)   ),
+                .divider_t          (divider_t          )
             )
         u_i2c_core
             (
-                .reset              (~s_axi4l.aresetn),
-                .clk                (s_axi4l.aclk),
+                .reset              (~s_axi4l.aresetn   ),
+                .clk                (s_axi4l.aclk       ),
+                .cke                (s_axi4l.aclken     ),
 
-                .clk_dvider         (divider),
+                .clk_divider        (divider            ),
 
-                .i2c_scl_t          (i2c_scl_t),
-                .i2c_scl_i          (i2c_scl_i),
-                .i2c_sda_t          (i2c_sda_t),
-                .i2c_sda_i          (i2c_sda_i),
+                .i2c_scl_t          (i2c_scl_t          ),
+                .i2c_scl_i          (i2c_scl_i          ),
+                .i2c_sda_t          (i2c_sda_t          ),
+                .i2c_sda_i          (i2c_sda_i          ),
 
-                .cmd_start          (cmd_start),
-                .cmd_stop           (cmd_stop),
-                .cmd_ack            (cmd_ack),
-                .cmd_nak            (cmd_nak),
-                .cmd_recv           (cmd_recv),
-                .cmd_send           (cmd_send),
-                .recv_data          (recv_data),
-                .send_data          (send_data),
-                .ack_status         (ack_status),
+                .cmd_start          (cmd_start          ),
+                .cmd_stop           (cmd_stop           ),
+                .cmd_ack            (cmd_ack            ),
+                .cmd_nak            (cmd_nak            ),
+                .cmd_recv           (cmd_recv           ),
+                .cmd_send           (cmd_send           ),
+                .recv_data          (recv_data          ),
+                .send_data          (send_data          ),
+                .ack_status         (ack_status         ),
 
-                .busy               (busy)
+                .busy               (busy               )
             );
 
 

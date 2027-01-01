@@ -840,6 +840,7 @@ rtl/v3/model/jelly3_model_img_dump.sv
 rtl/v3/model/jelly3_model_img_m.sv
 rtl/v3/peripheral/jelly3_gpio.sv
 rtl/v3/peripheral/jelly3_i2c.sv
+rtl/v3/peripheral/jelly3_i2c_core.sv
 rtl/v3/peripheral/jelly3_system_control.sv
 rtl/v3/peripheral/jelly3_uart_core.sv
 rtl/v3/peripheral/jelly3_uart_rx.sv
