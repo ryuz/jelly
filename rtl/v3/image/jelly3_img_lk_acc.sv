@@ -175,36 +175,40 @@ module jelly3_img_lk_acc
                 .out_index      (ctl_index          )
             );
     
-    jelly_data_async
+    jelly3_data_async
             #(
                 .ASYNC      (1'b1               ),
-                .DATA_WIDTH ($bits(acc_moment_t))
+                .DATA_BITS  ($bits(acc_moment_t)),
+                .data_t     (acc_moment_t       )
             )
         u_data_async_acc
             (
                 .s_reset    (reset              ),
                 .s_clk      (clk                ),
+                .s_cke      (1'b1               ),
                 .s_data     (core_acc_moment    ),
                 .s_valid    (core_acc_valid     ),
                 .s_ready    (                   ),
                 
                 .m_reset    (~s_axi4l.aresetn   ),
                 .m_clk      (s_axi4l.aclk       ),
+                .m_cke      (1'b1               ),
                 .m_data     (reg_acc_moment     ),
                 .m_valid    (reg_acc_valid      ),
                 .m_ready    (reg_acc_ready      )
             );
 
-    jelly_data_async
+    jelly3_data_async
             #(
                 .ASYNC      (1'b1               ),
-                .DATA_WIDTH ($bits(dx_t)
+                .DATA_BITS  ($bits(dx_t)
                              + $bits(dy_t)      )
             )
         u_data_async_out
             (
                 .s_reset    (~s_axi4l.aresetn   ),
                 .s_clk      (s_axi4l.aclk       ),
+                .s_cke      (1'b1               ),
                 .s_data     ({
                                 reg_out_dx,
                                 reg_out_dy
@@ -214,6 +218,7 @@ module jelly3_img_lk_acc
                 
                 .m_reset    (~s_axi4l.aresetn   ),
                 .m_clk      (s_axi4l.aclk       ),
+                .m_cke      (1'b1               ),
                 .m_data     ({
                                 m_of_dx,
                                 m_of_dy

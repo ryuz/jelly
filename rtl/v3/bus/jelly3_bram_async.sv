@@ -42,53 +42,92 @@ module jelly3_bram_async
     data_t      cdata       ;
     logic       cvalid      ;
     logic       cready      ;
-    jelly2_fifo_generic_fwtf
+    typedef struct packed {
+        id_t        id      ;
+        logic       write   ;
+        logic       read    ;
+        addr_t      addr    ;
+        logic       last    ;
+        strb_t      strb    ;
+        data_t      data    ;
+    } cmd_t;
+
+    cmd_t       cfifo_s_data;
+    cmd_t       cfifo_m_data;
+    logic       cfifo_m_valid;
+    logic       cfifo_m_ready;
+    assign cfifo_s_data = '{
+                id    : s_bram.cid      ,
+                write : s_bram.cwrite   ,
+                read  : s_bram.cread    ,
+                addr  : s_bram.caddr    ,
+                last  : s_bram.clast    ,
+                strb  : s_bram.cstrb    ,
+                data  : s_bram.cdata    
+            };
+
+    jelly3_stream_fifo
             #(
                 .ASYNC          (ASYNC              ),
-                .DATA_WIDTH     (  s_bram.ID_BITS   
-                                 + 2                
-                                 + s_bram.ADDR_BITS 
-                                 + 1                
-                                 + s_bram.STRB_BITS 
-                                 + s_bram.DATA_BITS 
-                                ),
-                .PTR_WIDTH      (CFIFO_PTR_BITS     ),
-                .RAM_TYPE       (CFIFO_RAM_TYPE     )
+                .PTR_BITS       ((ASYNC && CFIFO_PTR_BITS == 0) ? 1 : CFIFO_PTR_BITS),
+                .DATA_BITS      ($bits(cmd_t)       ),
+                .data_t         (cmd_t              ),
+                .RAM_TYPE       (CFIFO_RAM_TYPE     ),
+                .DOUT_REG       (1'b0               ),
+                .DEVICE         (DEVICE             ),
+                .SIMULATION     (SIMULATION         ),
+                .DEBUG          (DEBUG              )
             )
-        u_fifo_generic_fwtf_cmd
+        u_stream_fifo_cmd
             (
                 .s_reset        (s_bram.reset       ),
                 .s_clk          (s_bram.clk         ),
                 .s_cke          (s_bram.cke         ),
-                .s_data         ({
-                                    s_bram.cid      ,
-                                    s_bram.cwrite   ,
-                                    s_bram.cread    ,
-                                    s_bram.caddr    ,
-                                    s_bram.clast    ,
-                                    s_bram.cstrb    ,
-                                    s_bram.cdata
-                                }),
+                .s_data         (cfifo_s_data       ),
                 .s_valid        (s_bram.cvalid      ),
                 .s_ready        (s_bram.cready      ),
-                .s_free_count   (                   ),
+                .s_free_size    (                   ),
 
                 .m_reset        (m_bram.reset       ),
                 .m_clk          (m_bram.clk         ),
                 .m_cke          (m_bram.cke         ),
-                .m_data         ({
-                                    cid             ,
-                                    cwrite          ,
-                                    cread           ,
-                                    caddr           ,
-                                    clast           ,
-                                    cstrb           ,
-                                    cdata           
-                                }),
+                .m_data         (cfifo_m_data       ),
+                .m_valid        (cfifo_m_valid      ),
+                .m_ready        (cfifo_m_ready      ),
+                .m_data_size    (                   )
+            );
+
+    // 出力 FF (FIFO を使う場合のみ)
+    cmd_t       cmd_data;
+    jelly3_stream_ff
+            #(
+                .DATA_BITS      ($bits(cmd_t)       ),
+                .data_t         (cmd_t              ),
+                .S_REG          (ASYNC || CFIFO_PTR_BITS > 0),
+                .M_REG          (ASYNC || CFIFO_PTR_BITS > 0)
+            )
+        u_stream_ff_cmd
+            (
+                .reset          (m_bram.reset       ),
+                .clk            (m_bram.clk         ),
+                .cke            (m_bram.cke         ),
+
+                .s_data         (cfifo_m_data       ),
+                .s_valid        (cfifo_m_valid      ),
+                .s_ready        (cfifo_m_ready      ),
+
+                .m_data         (cmd_data           ),
                 .m_valid        (cvalid             ),
-                .m_ready        (cready             ),
-                .m_data_count   (                   )
-        );
+                .m_ready        (cready             )
+            );
+
+    assign cid    = cmd_data.id     ;
+    assign cwrite = cmd_data.write  ;
+    assign cread  = cmd_data.read   ;
+    assign caddr  = cmd_data.addr   ;
+    assign clast  = cmd_data.last   ;
+    assign cstrb  = cmd_data.strb   ;
+    assign cdata  = cmd_data.data   ;
     always_ff @( posedge m_bram.clk ) begin
         if ( m_bram.reset ) begin
             m_bram.cid    <= 'x     ;
@@ -115,42 +154,80 @@ module jelly3_bram_async
 
 
     // response
-    jelly2_fifo_generic_fwtf
+    typedef struct packed {
+        id_t        id      ;
+        logic       last    ;
+        data_t      data    ;
+    } res_t;
+
+    res_t       rfifo_s_data;
+    res_t       rfifo_m_data;
+    logic       rfifo_m_valid;
+    logic       rfifo_m_ready;
+    res_t       res_data;
+    assign rfifo_s_data = '{
+                id    : m_bram.rid      ,
+                last  : m_bram.rlast    ,
+                data  : m_bram.rdata    
+            };
+
+    jelly3_stream_fifo
             #(
                 .ASYNC          (ASYNC              ),
-                .DATA_WIDTH     (  s_bram.ID_BITS   
-                                 + 1                
-                                 + s_bram.DATA_BITS 
-                                ),
-                .PTR_WIDTH      (RFIFO_PTR_BITS     ),
-                .RAM_TYPE       (RFIFO_RAM_TYPE     )
+                .PTR_BITS       ((ASYNC && RFIFO_PTR_BITS == 0) ? 1 : RFIFO_PTR_BITS),
+                .DATA_BITS      ($bits(res_t)       ),
+                .data_t         (res_t              ),
+                .RAM_TYPE       (RFIFO_RAM_TYPE     ),
+                .DOUT_REG       (1'b0               ),
+                .DEVICE         (DEVICE             ),
+                .SIMULATION     (SIMULATION         ),
+                .DEBUG          (DEBUG              )
             )
-        u_fifo_generic_fwtf_res
+        u_stream_fifo_res
             (
                 .s_reset        (m_bram.reset       ),
                 .s_clk          (m_bram.clk         ),
                 .s_cke          (m_bram.cke         ),
-                .s_data         ({
-                                    m_bram.rid  ,
-                                    m_bram.rlast,
-                                    m_bram.rdata
-                                }),
+                .s_data         (rfifo_s_data       ),
                 .s_valid        (m_bram.rvalid      ),
                 .s_ready        (m_bram.rready      ),
-                .s_free_count   (                   ),
+                .s_free_size    (                   ),
 
                 .m_reset        (s_bram.reset       ),
                 .m_clk          (s_bram.clk         ),
                 .m_cke          (s_bram.cke         ),
-                .m_data         ({
-                                    s_bram.rid  ,
-                                    s_bram.rlast,
-                                    s_bram.rdata
-                                }),
+                .m_data         (rfifo_m_data       ),
+                .m_valid        (rfifo_m_valid      ),
+                .m_ready        (rfifo_m_ready      ),
+                .m_data_size    (                   )
+            );
+
+    // 出力 FF (FIFO を使う場合のみ)
+    jelly3_stream_ff
+            #(
+                .DATA_BITS      ($bits(res_t)       ),
+                .data_t         (res_t              ),
+                .S_REG          (ASYNC || RFIFO_PTR_BITS > 0),
+                .M_REG          (ASYNC || RFIFO_PTR_BITS > 0)
+            )
+        u_stream_ff_res
+            (
+                .reset          (s_bram.reset       ),
+                .clk            (s_bram.clk         ),
+                .cke            (s_bram.cke         ),
+
+                .s_data         (rfifo_m_data       ),
+                .s_valid        (rfifo_m_valid      ),
+                .s_ready        (rfifo_m_ready      ),
+
+                .m_data         (res_data           ),
                 .m_valid        (s_bram.rvalid      ),
-                .m_ready        (s_bram.rready      ),
-                .m_data_count   ()
-        );
+                .m_ready        (s_bram.rready      )
+            );
+
+    assign s_bram.rid   = res_data.id   ;
+    assign s_bram.rlast = res_data.last ;
+    assign s_bram.rdata = res_data.data ;
 
     initial begin
         if ( s_bram.ADDR_BITS != m_bram.ADDR_BITS ) begin
