@@ -689,6 +689,8 @@ rtl/v3/bus/jelly3_axi4l_to_axi4.sv
 rtl/v3/bus/jelly3_axi4l_to_axi4_w.sv
 rtl/v3/bus/jelly3_axi4l_to_bram.sv
 rtl/v3/bus/jelly3_axi4l_wider.sv
+rtl/v3/bus/jelly3_axi4_read_nd.sv
+rtl/v3/bus/jelly3_axi4_read.sv
 rtl/v3/bus/jelly3_axi4s_fifo.sv
 rtl/v3/bus/jelly3_axi4s_if.sv
 rtl/v3/bus/jelly3_axi4s_switch.sv
@@ -707,7 +709,9 @@ rtl/v3/bus/jelly3_bram_reader.sv
 rtl/v3/bus/jelly3_bram_writer.sv
 rtl/v3/dma/jelly3_buffer_allocator.sv
 rtl/v3/dma/jelly3_buffer_manager.sv
+rtl/v3/dma/jelly3_dma_stream_read.sv
 rtl/v3/dma/jelly3_dma_stream_write.sv
+rtl/v3/dma/jelly3_dma_video_read.sv
 rtl/v3/dma/jelly3_dma_video_write.sv
 rtl/v3/image/jelly3_axi4s_mat2_ok_.sv
 rtl/v3/image/jelly3_axi4s_mat.sv
@@ -797,6 +801,7 @@ rtl/v3/library/jelly3_ram_simple_dualport.sv
 rtl/v3/library/jelly3_ram_singleport.sv
 rtl/v3/library/jelly3_reset_async.sv
 rtl/v3/library/jelly3_reset_sync.sv
+rtl/v3/library/jelly3_signal_transfer.sv
 rtl/v3/library/jelly3_skid_buffer.sv
 rtl/v3/library/jelly3_stream_add_syncflag.sv
 rtl/v3/library/jelly3_stream_auto_first.sv
