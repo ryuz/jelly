@@ -344,8 +344,8 @@ module jelly_stream_gate
             count_m <= 0;
         end
         else if ( cke ) begin
-            count_s <= count_s + s_valid && s_ready;
-            count_m <= count_m + m_valid && m_ready;
+            count_s <= count_s + ((s_valid && s_ready) ? 1 : 0);
+            count_m <= count_m + ((m_valid && m_ready) ? 1 : 0);
         end
     end
     
